@@ -23,7 +23,7 @@ Approved decisions define the target. Historical approvals remain for provenance
 | D-017 | Local infrastructure | Docker Compose recommended for local Mosquitto/Node-RED/InfluxDB/Grafana with persistent volumes | Approved direction; Phase 1 implemented locally |
 | D-018 | Rifky Progres 1 evidence | Record source-level configuration and incompatibilities as migration evidence only; no automatic adoption, canonical CSV/data-contract change, or implementation authorization | Audit baseline; hardware unverified |
 | D-019 | Phase 1 firmware integration | Integrate source-mapped ADS1115 acquisition behind a disabled-by-default build gate; preserve v1 MQTT/CSV and defer infrastructure/LAN security changes | Software source only; build/hardware unverified |
-| D-020 | Phase 2 infrastructure/security | Prepare authenticated broker/ACL configuration and status ingestion; preserve loopback-only broker until secure MQTT credentials/ACL are provisioned and tested | Scoped Influx/status path runtime-tested; MQTT auth/LAN pending |
+| D-020 | Phase 2 infrastructure/security | Prepare authenticated broker/ACL configuration and status ingestion; preserve loopback-only broker until secure MQTT credentials/ACL are provisioned and tested | PARTIALLY COMPLETE; see latest `progress.md` entry |
 
 ## D-014 — Architecture migration
 
@@ -43,8 +43,8 @@ Approved decisions define the target. Historical approvals remain for provenance
 
 ### D-020 — Phase 2 security and status integration
 
-- Status: Authorized by the user's Phase 2 instruction; status/scoped-token path is runtime-tested with simulated messages; broker hardening awaits MQTT credentials/ACL.
-- Decision: Keep anonymous Mosquitto loopback-only; add secure broker/ACL examples but do not activate or expose LAN until user provisioning and auth/ACL tests pass. Add separate status/LWT validation/storage and a status dashboard query without changing canonical telemetry/CSV.
+- Status: Authorized by the user's Phase 2 instruction; authenticated broker, simulated status/scoped-token path, and 200-row CSV export have runtime evidence. Current full-backup encryption/restore, active ACL negative probes, and owner-side credential actions remain open.
+- Decision: Keep Mosquitto loopback-only; use authenticated broker access and per-device/Node-RED ACLs. Do not expose LAN until owner provisioning, active auth/ACL tests, and firewall review pass. Add separate status/LWT validation/storage and status dashboard query without changing canonical telemetry/CSV.
 - Constraints: Do not alter `.env` or rotate persisted service credentials without verified backups and access to the initialized services. No volume deletion, database migration, ADC enablement, actuator operation, or Phase 3 start.
 - Date: 2026-12-10.
 

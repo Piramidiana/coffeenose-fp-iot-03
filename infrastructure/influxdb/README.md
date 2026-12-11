@@ -6,7 +6,7 @@ Data and config persist in named volumes `influxdb_data` and `influxdb_config`. 
 
 ## Token handling
 
-`INFLUXDB_TOKEN` initializes the local admin token and is passed to Grafana through environment-based datasource provisioning. It is a powerful bootstrap token, acceptable only for the loopback-bound local prototype. In a later hardening task, create a least-privilege read token for Grafana and a separate write token for Node-RED, update `.env`, then restart affected services. Do not paste tokens into datasource files or flow exports.
+`INFLUXDB_TOKEN` is an initialization-only admin token supplied to the InfluxDB container on first startup. Node-RED receives only `INFLUXDB_NODERED_TOKEN` (bucket-scoped write) and Grafana receives only `INFLUXDB_GRAFANA_TOKEN` (bucket-scoped read). Do not paste tokens into datasource files or flow exports. Editing initialization variables does not alter users/tokens already persisted in the InfluxDB volumes.
 
 After first start, sign in to the InfluxDB UI with the configured values. To create/retrieve tokens, use **Load Data → API Tokens** in the UI or `influx auth list` inside the container. The initialized token value is not generally recoverable in plaintext after it is lost; retain the local `.env` securely and rotate/create a replacement if needed.
 

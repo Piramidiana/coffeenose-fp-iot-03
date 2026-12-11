@@ -2,8 +2,8 @@ listener 1883 0.0.0.0
 protocol mqtt
 
 allow_anonymous false
-password_file /mosquitto/config/password_file
-acl_file /mosquitto/config/acl
+password_file /mosquitto/auth/password_file
+acl_file /mosquitto/auth/acl.conf
 
 persistence true
 persistence_location /mosquitto/data/

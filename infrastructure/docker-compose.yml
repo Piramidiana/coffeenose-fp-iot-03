@@ -6,6 +6,8 @@ services:
       - "127.0.0.1:1883:1883"
     volumes:
       - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/config/acl.conf:/mosquitto/config/acl.conf:ro
+      - mosquitto_auth:/mosquitto/auth:ro
       - mosquitto_data:/mosquitto/data
     networks:
       - coffeenose
@@ -77,6 +79,9 @@ services:
 
 volumes:
   mosquitto_data:
+  mosquitto_auth:
+    external: true
+    name: infrastructure_mosquitto_auth
   nodered_data:
   influxdb_data:
   influxdb_config:
