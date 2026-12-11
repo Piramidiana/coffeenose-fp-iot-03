@@ -1,0 +1,471 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "grafana",
+        "uid": "-- Grafana --"
+      },
+      "description": "Origin is selected explicitly below and is applied to every telemetry query. SIMULATED records are not device measurements.",
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "code": {
+          "language": "markdown",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "# DATA ORIGIN: **${data_origin}**  \nThis dashboard filters by origin. Selected unit: **${unit_id}**. Time is displayed in **UTC**. SIMULATED telemetry is not evidence of physical device operation.",
+        "mode": "markdown"
+      },
+      "pluginVersion": "11.4.0",
+      "title": "Data provenance",
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "coffeenose-influxdb"
+      },
+      "description": "Raw S1–S6 values in Volts from sensor_telemetry. Missing channels were not written and remain gaps; this panel does not convert voltage to ppm. Multiple selected samples are overlaid for comparison.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Voltage (V)",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "gradientMode": "none",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "volt"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 4
+      },
+      "id": 2,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "asc"
+        }
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "coffeenose-influxdb"
+          },
+          "query": "from(bucket: \"coffeenose_raw\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"sensor_telemetry\")\n  |> filter(fn: (r) => r.unit_id =~ /^${unit_id:regex}$/)\n  |> filter(fn: (r) => r.data_origin == \"${data_origin}\")\n  |> filter(fn: (r) => r.sample_id =~ /^${sample_id:regex}$/)\n  |> filter(fn: (r) => r._field =~ /^s[1-6]$/)",
+          "rawQuery": true,
+          "refId": "A",
+          "resultFormat": "time_series"
+        }
+      ],
+      "title": "Sensor readings over time - S1-S6 (Volts)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "coffeenose-influxdb"
+      },
+      "description": "Recent event-time rows matching the selected time range, unit, sample(s), and origin. Null/unavailable channel values are blank, never zero. This panel shows at most 100 rows and is not the complete CSV export.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "id": 3,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "_time"
+          }
+        ]
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "coffeenose-influxdb"
+          },
+          "query": "from(bucket: \"coffeenose_raw\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"sensor_telemetry\")\n  |> filter(fn: (r) => r.unit_id =~ /^${unit_id:regex}$/)\n  |> filter(fn: (r) => r.data_origin == \"${data_origin}\")\n  |> filter(fn: (r) => r.sample_id =~ /^${sample_id:regex}$/)\n  |> filter(fn: (r) => r._field == \"cycle_no\" or r._field == \"message_id\" or r._field == \"schema_version\" or r._field =~ /^s[1-6]$/ or r._field =~ /^adc_s[1-6]$/ or r._field == \"label\" or r._field == \"co2_ppm\" or r._field == \"temp_c\" or r._field == \"rh_pct\")\n  |> pivot(rowKey: [\"_time\", \"device_id\", \"unit_id\", \"sample_id\", \"data_origin\", \"phase\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> sort(columns: [\"_time\"], desc: true)\n  |> limit(n: 100)",
+          "rawQuery": true,
+          "refId": "A",
+          "resultFormat": "table"
+        }
+      ],
+      "title": "Recent telemetry, phase & channel availability (latest 100)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana",
+        "uid": "-- Grafana --"
+      },
+      "description": "Displays the canonical phase attached to each measurement, using cycle_no (present for every valid telemetry point) only as a timestamp marker. This is sample metadata, not an availability/heartbeat signal.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "id": 4,
+      "options": {
+        "alignValue": "center",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "mergeValues": false,
+        "rowHeight": 0.9,
+        "showValue": "auto",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "coffeenose-influxdb"
+          },
+          "query": "from(bucket: \"coffeenose_raw\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"sensor_telemetry\")\n  |> filter(fn: (r) => r.unit_id =~ /^${unit_id:regex}$/)\n  |> filter(fn: (r) => r.data_origin == \"${data_origin}\")\n  |> filter(fn: (r) => r.sample_id =~ /^${sample_id:regex}$/)\n  |> filter(fn: (r) => r._field == \"cycle_no\")\n  |> map(fn: (r) => ({r with _value: r.phase, _field: \"phase\"}))\n  |> group(columns: [\"unit_id\", \"data_origin\", \"sample_id\"])\n  |> sort(columns: [\"_time\"])",
+          "rawQuery": true,
+          "refId": "A",
+          "resultFormat": "time_series"
+        }
+      ],
+      "title": "Sampling phase timeline (measurement metadata)",
+      "type": "state-timeline"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "coffeenose-influxdb"
+      },
+      "description": "Status comes from device_status. Retained status is shown stale/possibly stale; no hardware validity is implied. Runtime query validation is pending.",
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "id": 5,
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "OFFLINE": {
+                  "color": "red",
+                  "index": 0,
+                  "text": "OFFLINE"
+                },
+                "ONLINE": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "ONLINE"
+                },
+                "STALE": {
+                  "color": "orange",
+                  "index": 2,
+                  "text": "STALE"
+                },
+                "STALE / RETAINED": {
+                  "color": "orange",
+                  "index": 3,
+                  "text": "STALE / RETAINED"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "UNKNOWN",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "coffeenose-influxdb"
+          },
+          "query": "import \"date\"\nfrom(bucket: \"coffeenose_raw\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"device_status\")\n  |> filter(fn: (r) => r.unit_id =~ /^${unit_id:regex}$/)\n  |> pivot(rowKey: [\"_time\", \"device_id\", \"unit_id\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group(columns: [\"unit_id\"])\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> map(fn: (r) => ({r with _value: if r.availability == \"offline\" then \"OFFLINE\" else if r.retained_delivery then \"STALE / RETAINED\" else if r._time < date.sub(d: 2m, from: now()) then \"STALE\" else \"ONLINE\"}))",
+          "rawQuery": true,
+          "refId": "A",
+          "resultFormat": "time_series"
+        }
+      ],
+      "title": "Device availability (status/LWT)",
+      "type": "stat"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": [
+    "coffeenose",
+    "telemetry",
+    "simulated-aware"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "selected": true,
+          "text": "SIMULATED",
+          "value": "SIMULATED"
+        },
+        "datasource": {
+          "type": "influxdb",
+          "uid": "coffeenose-influxdb"
+        },
+        "definition": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"coffeenose_raw\", tag: \"data_origin\", predicate: (r) => r._measurement == \"sensor_telemetry\", start: time(v: \"1970-01-01T00:00:00Z\"))",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Data origin",
+        "name": "data_origin",
+        "options": [],
+        "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"coffeenose_raw\", tag: \"data_origin\", predicate: (r) => r._measurement == \"sensor_telemetry\", start: time(v: \"1970-01-01T00:00:00Z\"))",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "simulator-phase1b",
+          "value": "simulator-phase1b"
+        },
+        "datasource": {
+          "type": "influxdb",
+          "uid": "coffeenose-influxdb"
+        },
+        "definition": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"coffeenose_raw\", tag: \"unit_id\", predicate: (r) => r._measurement == \"sensor_telemetry\" and r.data_origin == \"${data_origin}\", start: time(v: \"1970-01-01T00:00:00Z\"))",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Unit (device_id)",
+        "name": "unit_id",
+        "options": [],
+        "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"coffeenose_raw\", tag: \"unit_id\", predicate: (r) => r._measurement == \"sensor_telemetry\" and r.data_origin == \"${data_origin}\", start: time(v: \"1970-01-01T00:00:00Z\"))",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "influxdb",
+          "uid": "coffeenose-influxdb"
+        },
+        "definition": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"coffeenose_raw\", tag: \"sample_id\", predicate: (r) => r._measurement == \"sensor_telemetry\" and r.unit_id == \"${unit_id}\" and r.data_origin == \"${data_origin}\", start: time(v: \"1970-01-01T00:00:00Z\"))",
+        "hide": 0,
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Sample comparison",
+        "multi": true,
+        "name": "sample_id",
+        "options": [],
+        "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"coffeenose_raw\", tag: \"sample_id\", predicate: (r) => r._measurement == \"sensor_telemetry\" and r.unit_id == \"${unit_id}\" and r.data_origin == \"${data_origin}\", start: time(v: \"1970-01-01T00:00:00Z\"))",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "30s",
+      "1m",
+      "5m",
+      "15m"
+    ],
+    "time_options": [
+      "5m",
+      "15m",
+      "1h",
+      "6h",
+      "12h",
+      "24h",
+      "7d",
+      "30d"
+    ]
+  },
+  "timezone": "utc",
+  "title": "CoffeeNose - Telemetry",
+  "uid": "coffeenose-telemetry",
+  "version": 1,
+  "weekStart": ""
+}

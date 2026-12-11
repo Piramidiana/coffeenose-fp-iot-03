@@ -1,0 +1,1 @@
+"""CoffeeNose backend application package."""

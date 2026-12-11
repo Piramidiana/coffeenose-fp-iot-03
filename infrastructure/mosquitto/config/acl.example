@@ -1,0 +1,10 @@
+# Device usernames must equal their assigned device_id.
+# Device clients can publish only to their own telemetry/status topics.
+pattern write coffeenose/%u/telemetry
+pattern write coffeenose/%u/status
+
+# This service username intentionally is not a valid device_id. Configure it
+# and its password in the Mosquitto password file; Node-RED is read-only.
+user nodered.ingest
+topic read coffeenose/+/telemetry
+topic read coffeenose/+/status

@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "device_id": "simulator-phase1b",
+  "timestamp_iso": "2026-12-10T07:00:00.123456789Z",
+  "unit_id": "simulator-phase1b",
+  "sample_id": "fixture-sample-001",
+  "label": null,
+  "cycle_no": 1,
+  "phase": "SAMPLING",
+  "s1": 0.125,
+  "s2": null,
+  "s3": 0.234,
+  "s4": null,
+  "s5": 0.456,
+  "s6": 0.567,
+  "co2_ppm": null,
+  "temp_c": null,
+  "rh_pct": null,
+  "data_origin": "SIMULATED",
+  "message_id": "fixture-message-001",
+  "adc_counts": {
+    "s1": 123,
+    "s2": null,
+    "s3": 234,
+    "s4": null,
+    "s5": 456,
+    "s6": 567
+  }
+}

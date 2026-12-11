@@ -1,0 +1,88 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0.22
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+    networks:
+      - coffeenose
+
+  nodered:
+    image: nodered/node-red:4.0.9
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+      - influxdb
+    ports:
+      - "127.0.0.1:1880:1880"
+    environment:
+      NODE_RED_CREDENTIAL_SECRET: ${NODE_RED_CREDENTIAL_SECRET:?Set NODE_RED_CREDENTIAL_SECRET in infrastructure/.env}
+      INFLUXDB_TOKEN: ${INFLUXDB_NODERED_TOKEN:?Set INFLUXDB_NODERED_TOKEN in infrastructure/.env}
+      INFLUXDB_ORG: ${INFLUXDB_ORG:?Set INFLUXDB_ORG in infrastructure/.env}
+      INFLUXDB_BUCKET: ${INFLUXDB_BUCKET:?Set INFLUXDB_BUCKET in infrastructure/.env}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - nodered_data:/data
+      - ./nodered/settings.js:/data/settings.js:ro
+      - ./nodered/telemetry-gate.js:/data/telemetry-gate.js:ro
+    networks:
+      - coffeenose
+
+  influxdb:
+    image: influxdb:2.7.12
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8086:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUXDB_USERNAME:?Set INFLUXDB_USERNAME in infrastructure/.env}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUXDB_PASSWORD:?Set INFLUXDB_PASSWORD in infrastructure/.env}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUXDB_ORG:?Set INFLUXDB_ORG in infrastructure/.env}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUXDB_BUCKET:?Set INFLUXDB_BUCKET in infrastructure/.env}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUXDB_TOKEN:?Set INFLUXDB_TOKEN in infrastructure/.env}
+      DOCKER_INFLUXDB_INIT_RETENTION: ${INFLUXDB_RETENTION:-0s}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - influxdb_data:/var/lib/influxdb2
+      - influxdb_config:/etc/influxdb2
+    networks:
+      - coffeenose
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    depends_on:
+      - influxdb
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER in infrastructure/.env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in infrastructure/.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      INFLUXDB_ORG: ${INFLUXDB_ORG:?Set INFLUXDB_ORG in infrastructure/.env}
+      INFLUXDB_BUCKET: ${INFLUXDB_BUCKET:?Set INFLUXDB_BUCKET in infrastructure/.env}
+      INFLUXDB_TOKEN: ${INFLUXDB_GRAFANA_TOKEN:?Set INFLUXDB_GRAFANA_TOKEN in infrastructure/.env}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - coffeenose
+
+volumes:
+  mosquitto_data:
+  nodered_data:
+  influxdb_data:
+  influxdb_config:
+  grafana_data:
+
+networks:
+  coffeenose:
+    name: coffeenose-network
+    driver: bridge

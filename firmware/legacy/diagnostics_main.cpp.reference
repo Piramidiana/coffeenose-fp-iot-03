@@ -1,0 +1,62 @@
+// Preserved, non-compiled copy of the original safe diagnostics scaffold.
+// PlatformIO builds only firmware/src; this file documents the legacy source.
+#include <Arduino.h>
+#include <Wire.h>
+
+#ifndef COFFEENOSE_I2C_SCAN_ENABLED
+#define COFFEENOSE_I2C_SCAN_ENABLED 0
+#endif
+
+#ifndef COFFEENOSE_I2C_SDA_PIN
+#define COFFEENOSE_I2C_SDA_PIN -1
+#endif
+
+#ifndef COFFEENOSE_I2C_SCL_PIN
+#define COFFEENOSE_I2C_SCL_PIN -1
+#endif
+
+namespace {
+bool i2cScanStarted = false;
+
+void scanI2cBus() {
+#if COFFEENOSE_I2C_SCAN_ENABLED
+  if (COFFEENOSE_I2C_SDA_PIN < 0 || COFFEENOSE_I2C_SCL_PIN < 0) {
+    Serial.println("I2C scan disabled: verified SDA/SCL pins are not configured.");
+    return;
+  }
+
+  Wire.begin(COFFEENOSE_I2C_SDA_PIN, COFFEENOSE_I2C_SCL_PIN);
+  Serial.printf("Scanning I2C using configured SDA=%d SCL=%d\n",
+                COFFEENOSE_I2C_SDA_PIN, COFFEENOSE_I2C_SCL_PIN);
+  uint8_t found = 0;
+  for (uint8_t address = 0x03; address <= 0x77; ++address) {
+    Wire.beginTransmission(address);
+    const uint8_t result = Wire.endTransmission();
+    if (result == 0) {
+      Serial.printf("I2C ACK at 0x%02X (device identity not determined)\n",
+                    address);
+      ++found;
+    }
+  }
+  Serial.printf("I2C scan complete: %u responding address(es).\n", found);
+#else
+  Serial.println("I2C scan disabled. Verify board and pin mapping before enabling.");
+#endif
+}
+}  // namespace
+
+void setup() {
+  Serial.begin(115200);
+  const unsigned long start = millis();
+  while (!Serial && millis() - start < 3000) {
+    delay(10);
+  }
+
+  Serial.println("\nCoffeeNose diagnostics-only firmware");
+  Serial.println("No ADC reads, sensor acquisition, Wi-Fi, or output control enabled.");
+  scanI2cBus();
+}
+
+void loop() {
+  delay(1000);
+}
