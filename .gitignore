@@ -31,3 +31,4 @@ firmware/.pio/
 .vscode/
 Thumbs.db
 .DS_Store
+firmware-coffeenose/**/config.h
