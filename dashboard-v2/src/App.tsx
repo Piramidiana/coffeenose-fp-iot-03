@@ -76,33 +76,30 @@ export default function App() {
   return (
     <main className="page">
       <header className="top">
-        <div>
-          <h1>CoffeeNose</h1>
-          <p className="sub">Monitoring e-nose kopi</p>
-        </div>
+        <h1 className="brand">COFFEENOSE</h1>
+        <nav className="nav" aria-label="Halaman">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              className={`nav-item ${tab === item.id ? "nav-on" : ""}`}
+              aria-current={tab === item.id ? "page" : undefined}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
         <div className="top-right">
-          <span className={`chip ${isOnline ? "chip-ok" : "chip-off"}`}>
-            {latest?.unit_id ?? "—"} · {isOnline ? "Terhubung" : "Offline"}
+          <span className={`pill ${isOnline ? "pill-ok" : "pill-off"}`}>
+            <i className="dot" aria-hidden="true" />
+            {latest?.unit_id ?? "—"} · {isOnline ? "Terhubung" : "Terputus"}
           </span>
           <Clock />
-          <button className="btn" onClick={() => void refresh()}>
+          <button className="pill pill-button" onClick={() => void refresh()}>
             Muat ulang
           </button>
         </div>
       </header>
-
-      <nav className="nav" aria-label="Halaman">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            className={`nav-item ${tab === item.id ? "nav-on" : ""}`}
-            aria-current={tab === item.id ? "page" : undefined}
-            onClick={() => setTab(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
 
       {error && (
         <div className="notice notice-error" role="alert">
@@ -120,9 +117,9 @@ export default function App() {
         </div>
       )}
 
-      {tab === "ringkasan" && <Overview data={data} />}
+      {tab === "ringkasan" && <Overview data={data} sampleLog={sampleLog} onNavigate={setTab} />}
       {tab === "pengukuran" && <Measure data={data} onSaveSample={addSample} />}
-      {tab === "riwayat" && <History data={data} sampleLog={sampleLog} />}
+      {tab === "riwayat" && <History data={data} sampleLog={sampleLog} onNavigate={setTab} />}
       {tab === "perangkat" && <Device data={data} />}
 
       <footer className="foot">
@@ -134,5 +131,5 @@ export default function App() {
 
 function Clock() {
   const now = useNow(1000);
-  return <span className="sub clock">{clock(now, true)}</span>;
+  return <span className="pill pill-clock">{clock(now, true)} WIB</span>;
 }

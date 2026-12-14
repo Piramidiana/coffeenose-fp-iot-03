@@ -3,7 +3,7 @@ import { computeCycleProgress, formatCountdown, PHASE_PLAN, type InactiveReason 
 import type { SampleEntry } from "./sampleLog";
 import { SENSOR_INFO, sensorTitle } from "./sensors";
 import { CHANNELS } from "./types";
-import { CHANNEL_COLORS, clock, Sparkline, useNow, volts } from "./ui";
+import { CHANNEL_COLORS_ON_DARK, clock, Sparkline, useNow, volts } from "./ui";
 import type { ViewData } from "./viewTypes";
 
 const CHECKLIST = [
@@ -12,6 +12,8 @@ const CHECKLIST = [
   "Sensor sudah warm-up dan stabil",
   "Tidak ada bau lain di sekitar alat",
 ];
+
+const TOTAL_CYCLE_SECONDS = PHASE_PLAN.reduce((total, step) => total + step.seconds, 0);
 
 const INACTIVE_TEXT: Record<InactiveReason, { title: string; detail: string }> = {
   "no-data": { title: "Belum ada pengukuran", detail: "Jalankan alat atau simulator supaya data masuk." },
@@ -35,13 +37,13 @@ export function Measure({
 
   return (
     <>
-      <section className="card hero" aria-label="Status pengukuran">
+      <section className="card card-cream hero" aria-label="Status pengukuran">
         <p className="sub">
           {progress.active
             ? `Siklus #${progress.cycleNo} · ${progress.sampleId} · dimulai ${clock(progress.startedAtMs ?? now, true)}`
             : (inactiveText?.detail ?? "")}
         </p>
-        <h2 className="hero-title">
+        <h2 className="display display-sm hero-title">
           {progress.active ? "Pengukuran sedang berlangsung" : inactiveText?.title}
         </h2>
 
@@ -58,6 +60,7 @@ export function Measure({
                 ? `Perkiraan siklus selesai pukul ${clock(progress.finishAtMs, false)}`
                 : "Perkiraan selesai belum tersedia"}
             </span>
+            <span className="sub">Durasi satu siklus {formatCountdown(TOTAL_CYCLE_SECONDS)}</span>
           </div>
 
           <ol className="steps">
@@ -89,10 +92,10 @@ export function Measure({
       </section>
 
       <div className="measure-grid">
-        <section className="card" aria-label="Pembacaan langsung">
+        <section className="card card-dark" aria-label="Pembacaan langsung">
           <div className="card-head">
-            <h2>Pembacaan langsung</h2>
-            <span className="sub">Tegangan mentah (Volt) · 60 data terakhir</span>
+            <h2 className="title">Pembacaan langsung</h2>
+            <span className="sub on-dark">Tegangan mentah (Volt) · 60 data terakhir</span>
           </div>
           <div className="live-grid">
             {CHANNELS.map((channel, index) => (
@@ -104,7 +107,7 @@ export function Measure({
                 <div className="live-value">
                   {latest && latest[channel] !== null ? `${volts(latest[channel])} V` : "—"}
                 </div>
-                <Sparkline values={recent.map((row) => row[channel])} color={CHANNEL_COLORS[index]} />
+                <Sparkline values={recent.map((row) => row[channel])} color={CHANNEL_COLORS_ON_DARK[index]} />
               </div>
             ))}
           </div>
@@ -156,9 +159,9 @@ function SampleForm({
   }
 
   return (
-    <section className="card" aria-label="Detail sampel">
+    <section className="card card-sky" aria-label="Detail sampel">
       <div className="card-head">
-        <h2>Detail sampel</h2>
+        <h2 className="title">Detail sampel</h2>
       </div>
       <form className="form" onSubmit={submit}>
         <label>
