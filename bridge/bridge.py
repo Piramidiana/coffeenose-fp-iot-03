@@ -10,7 +10,6 @@ co2_ppm, temp_c, rh_pct dikirim null karena PCB ini tidak punya sensornya.
 Contoh:
   python bridge.py --serial COM5
   python bridge.py --mqtt 127.0.0.1
-  python bridge.py --stdin < contoh.txt        (uji tanpa alat)
 """
 from __future__ import annotations
 
