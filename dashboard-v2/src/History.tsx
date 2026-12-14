@@ -1,27 +1,54 @@
-import { sensorTitle } from "./sensors";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Bucket } from "./aggregate";
 import { Controls } from "./Controls";
 import { downloadSampleLogCsv, type SampleEntry } from "./sampleLog";
+import { sensorTitle } from "./sensors";
 import { CHANNELS, type Channel } from "./types";
 import { clock, Empty, volts } from "./ui";
 import type { ViewData } from "./viewTypes";
 
 type SensorTab = "ALL" | Channel;
-const ROWS_PER_STEP = 50;
+type ConditionFilter = "ALL" | "FRESH" | "AGING" | "STALE";
 
-export function History({ data, sampleLog }: { data: ViewData; sampleLog: SampleEntry[] }) {
+const ROWS_PER_STEP = 50;
+const LOG_PAGE_SIZE = 8;
+const CONDITIONS: { id: ConditionFilter; label: string }[] = [
+  { id: "ALL", label: "Semua" },
+  { id: "FRESH", label: "FRESH" },
+  { id: "AGING", label: "AGING" },
+  { id: "STALE", label: "STALE" },
+];
+
+function when(iso: string): string {
+  return new Date(iso).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+export function History({
+  data,
+  sampleLog,
+  onNavigate,
+}: {
+  data: ViewData;
+  sampleLog: SampleEntry[];
+  onNavigate: (tab: "pengukuran") => void;
+}) {
   const [sensor, setSensor] = useState<SensorTab>("ALL");
   const [visibleRows, setVisibleRows] = useState(ROWS_PER_STEP);
   const { buckets, raw } = data;
 
   return (
     <>
+      <div className="page-title">
+        <h2 className="display display-sm">Riwayat Pengukuran</h2>
+      </div>
+
       <Controls data={data} />
 
-      <section className="card" aria-label="Tabel data">
+      <SampleLog sampleLog={sampleLog} onNavigate={onNavigate} />
+
+      <section className="card card-cream" aria-label="Tabel data">
         <div className="card-head">
-          <h2>Tabel data</h2>
+          <h2 className="title">Tabel data</h2>
           <span className="sub">{buckets.length} baris</span>
         </div>
         <div className="tabs" role="group" aria-label="Pilih sensor">
@@ -58,10 +85,71 @@ export function History({ data, sampleLog }: { data: ViewData; sampleLog: Sample
           </>
         )}
       </section>
+    </>
+  );
+}
 
-      <section className="card" aria-label="Log sampel">
+function SampleLog({
+  sampleLog,
+  onNavigate,
+}: {
+  sampleLog: SampleEntry[];
+  onNavigate: (tab: "pengukuran") => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [condition, setCondition] = useState<ConditionFilter>("ALL");
+  const [page, setPage] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const counts = useMemo(
+    () => ({
+      FRESH: sampleLog.filter((entry) => entry.condition === "FRESH").length,
+      AGING: sampleLog.filter((entry) => entry.condition === "AGING").length,
+      STALE: sampleLog.filter((entry) => entry.condition === "STALE").length,
+    }),
+    [sampleLog],
+  );
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return sampleLog.filter(
+      (entry) =>
+        (condition === "ALL" || entry.condition === condition) &&
+        (needle === "" ||
+          entry.sampleName.toLowerCase().includes(needle) ||
+          entry.coffee.toLowerCase().includes(needle)),
+    );
+  }, [sampleLog, query, condition]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / LOG_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const visible = filtered.slice(safePage * LOG_PAGE_SIZE, (safePage + 1) * LOG_PAGE_SIZE);
+  const selected = sampleLog.find((entry) => entry.id === selectedId) ?? filtered[0] ?? null;
+
+  return (
+    <>
+      <section className="summary" aria-label="Ringkasan sampel">
+        <div className="summary-card">
+          <span>Total sampel</span>
+          <strong>{sampleLog.length}</strong>
+        </div>
+        <div className="summary-card summary-fresh">
+          <span>FRESH</span>
+          <strong>{counts.FRESH}</strong>
+        </div>
+        <div className="summary-card summary-aging">
+          <span>AGING</span>
+          <strong>{counts.AGING}</strong>
+        </div>
+        <div className="summary-card summary-stale">
+          <span>STALE</span>
+          <strong>{counts.STALE}</strong>
+        </div>
+      </section>
+
+      <section className="card card-cream" aria-label="Log sampel">
         <div className="card-head">
-          <h2>Log sampel</h2>
+          <h2 className="title">Log sampel</h2>
           <button
             className="btn"
             onClick={() => downloadSampleLogCsv(sampleLog)}
@@ -73,38 +161,140 @@ export function History({ data, sampleLog }: { data: ViewData; sampleLog: Sample
         {sampleLog.length === 0 ? (
           <Empty title="Log sampel masih kosong" detail="Isi form Detail sampel di halaman Pengukuran lalu simpan." />
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Disimpan</th>
-                  <th>Sampel</th>
-                  <th>Kopi</th>
-                  <th>Kondisi</th>
-                  <th>Waktu giling</th>
-                  <th>Penyimpanan</th>
-                  <th>Prosedur</th>
-                  <th>Catatan</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sampleLog.map((entry) => (
-                  <tr key={entry.id}>
-                    <td>{new Date(entry.savedAt).toLocaleString("id-ID")}</td>
-                    <td>{entry.sampleName}</td>
-                    <td>{entry.coffee || "—"}</td>
-                    <td>{entry.condition}</td>
-                    <td>{entry.grindTime ? new Date(entry.grindTime).toLocaleString("id-ID") : "—"}</td>
-                    <td>{entry.storage}</td>
-                    <td>{entry.checklistDone}/{entry.checklistTotal}</td>
-                    <td>{entry.note || "—"}</td>
-                  </tr>
+          <>
+            <div className="log-tools">
+              <label className="search">
+                <span className="control-label">Cari sampel</span>
+                <input
+                  aria-label="Cari sampel"
+                  value={query}
+                  placeholder="Nama sampel atau jenis kopi"
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setPage(0);
+                  }}
+                />
+              </label>
+              <div className="segmented" role="group" aria-label="Filter kondisi">
+                {CONDITIONS.map((item) => (
+                  <button
+                    key={item.id}
+                    className={`seg ${condition === item.id ? "seg-on" : ""}`}
+                    aria-pressed={condition === item.id}
+                    onClick={() => {
+                      setCondition(item.id);
+                      setPage(0);
+                    }}
+                  >
+                    {item.label}
+                  </button>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            </div>
+
+            {filtered.length === 0 ? (
+              <Empty title="Tidak ada sampel yang cocok" detail="Ubah kata pencarian atau filter kondisi." />
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Disimpan</th>
+                      <th>Sampel</th>
+                      <th>Kopi</th>
+                      <th>Kondisi</th>
+                      <th>Waktu giling</th>
+                      <th>Penyimpanan</th>
+                      <th>Prosedur</th>
+                      <th>Catatan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((entry) => (
+                      <tr
+                        key={entry.id}
+                        className={`row-pick ${selected?.id === entry.id ? "row-on" : ""}`}
+                        aria-selected={selected?.id === entry.id}
+                        onClick={() => setSelectedId(entry.id)}
+                      >
+                        <td>{new Date(entry.savedAt).toLocaleString("id-ID")}</td>
+                        <td>{entry.sampleName}</td>
+                        <td>{entry.coffee || "—"}</td>
+                        <td>{entry.condition}</td>
+                        <td>{entry.grindTime ? new Date(entry.grindTime).toLocaleString("id-ID") : "—"}</td>
+                        <td>{entry.storage}</td>
+                        <td>{entry.checklistDone}/{entry.checklistTotal}</td>
+                        <td>{entry.note || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="pager">
+              <span className="sub">
+                {filtered.length === 0
+                  ? "Menampilkan 0 sampel"
+                  : `Menampilkan ${safePage * LOG_PAGE_SIZE + 1}–${safePage * LOG_PAGE_SIZE + visible.length} dari ${filtered.length} sampel`}
+              </span>
+              <span className="pager-buttons">
+                <button className="btn" aria-label="Halaman sebelumnya" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
+                  ‹
+                </button>
+                <button
+                  className="btn"
+                  aria-label="Halaman berikutnya"
+                  disabled={safePage >= pageCount - 1}
+                  onClick={() => setPage(safePage + 1)}
+                >
+                  ›
+                </button>
+              </span>
+            </div>
+          </>
         )}
       </section>
+
+      {selected && (
+        <section className="card card-sky" aria-label="Detail sampel terpilih">
+          <div className="card-head">
+            <h2 className="title">{selected.sampleName}</h2>
+            <span className={`tag tag-${selected.condition.toLowerCase()}`}>{selected.condition}</span>
+          </div>
+          <dl className="info">
+            <div>
+              <dt>Disimpan</dt>
+              <dd>{when(selected.savedAt)}</dd>
+            </div>
+            <div>
+              <dt>Jenis kopi</dt>
+              <dd>{selected.coffee || "—"}</dd>
+            </div>
+            <div>
+              <dt>Waktu giling</dt>
+              <dd>{selected.grindTime ? when(selected.grindTime) : "—"}</dd>
+            </div>
+            <div>
+              <dt>Penyimpanan</dt>
+              <dd>{selected.storage}</dd>
+            </div>
+            <div>
+              <dt>Prosedur dilakukan</dt>
+              <dd>{selected.checklistDone} dari {selected.checklistTotal}</dd>
+            </div>
+            <div>
+              <dt>Catatan</dt>
+              <dd>{selected.note || "—"}</dd>
+            </div>
+          </dl>
+          <div className="card-actions">
+            <button className="btn btn-main" onClick={() => onNavigate("pengukuran")}>
+              Ukur sampel baru
+            </button>
+          </div>
+        </section>
+      )}
     </>
   );
 }
@@ -181,4 +371,3 @@ function DataTable({ buckets, sensor, raw }: { buckets: Bucket[]; sensor: Sensor
     </table>
   );
 }
-

@@ -63,26 +63,57 @@ describe("Ringkasan", () => {
     expect(screen.getByText("0.432 V")).toBeInTheDocument();
   });
 
-  it("switches the averaging interval between 1, 5 and 10 minutes", async () => {
+  it("lists the six sensors with names and says when there is not enough data for a trend", async () => {
     stubRows([measurement()]);
     render(<App />);
     await screen.findByText("0.432 V");
 
-    expect(screen.getByRole("button", { name: "1 menit" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "5 menit" }));
-    expect(screen.getByText("Rata-rata per 5 menit")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "10 menit" }));
-    expect(screen.getByText("Rata-rata per 10 menit")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Detik (mentah)" }));
-    expect(screen.getByText("Setiap detik, data mentah")).toBeInTheDocument();
+    const list = within(screen.getByRole("region", { name: "Pembacaan sensor gas" }));
+    expect(list.getByText("S1 · MQ-135")).toBeInTheDocument();
+    expect(list.getByText("S6 · MQ-8")).toBeInTheDocument();
+    expect(list.getByText("Data belum cukup untuk menilai tren pembacaan.")).toBeInTheDocument();
+    expect(list.getAllByText("—").length).toBe(3);
   });
 
-  it("filters by data origin and updates the CSV count", async () => {
+  it("does not invent a freshness index before a model is connected", async () => {
+    stubRows([measurement()]);
+    render(<App />);
+    await screen.findByText("0.432 V");
+    expect(screen.getByRole("img", { name: "Indeks kesegaran belum tersedia" })).toBeInTheDocument();
+    expect(screen.getByText(/Model prediksi \(PCA \+ SVM\) belum terhubung/)).toBeInTheDocument();
+  });
+
+  it("switches the chart range between 10 minutes and 1 hour", async () => {
+    stubRows([measurement()]);
+    render(<App />);
+    await screen.findByText("0.432 V");
+
+    expect(screen.getByRole("button", { name: "10 menit" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Rata-rata per 5 detik/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "1 jam" }));
+    expect(screen.getByRole("button", { name: "1 jam" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Rata-rata per 30 detik/)).toBeInTheDocument();
+  });
+
+  it("jumps to the other pages from the buttons on Ringkasan", async () => {
+    stubRows([measurement()]);
+    render(<App />);
+    await screen.findByText("0.432 V");
+    fireEvent.click(screen.getByRole("button", { name: "Lihat Pengukuran" }));
+    expect(screen.getByText("Pengukuran sedang berlangsung")).toBeInTheDocument();
+    openTab("Ringkasan");
+    fireEvent.click(screen.getByRole("button", { name: "Lihat Riwayat" }));
+    expect(screen.getByRole("heading", { name: "Riwayat Pengukuran" })).toBeInTheDocument();
+  });
+
+  it("filters by data origin and updates the CSV count (on Riwayat)", async () => {
     stubRows([
       measurement(),
       measurement({ data_origin: "SIMULATED", message_id: "sim-1", timestamp_iso: new Date(Date.now() - 1000).toISOString() }),
     ]);
     render(<App />);
+    await screen.findByText("0.432 V");
+    openTab("Riwayat");
     expect(await screen.findByRole("button", { name: "Unduh CSV (2)" })).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Sumber data"), { target: { value: "DEVICE" } });
     expect(screen.getByRole("button", { name: "Unduh CSV (1)" })).toBeEnabled();
@@ -151,7 +182,90 @@ describe("Pengukuran", () => {
   });
 });
 
+function logEntry(index: number, condition: string, name: string) {
+  return {
+    id: `id-${index}`,
+    savedAt: new Date(2026, 11, 14, 10, index).toISOString(),
+    sampleName: name,
+    coffee: "Tuku",
+    condition,
+    grindTime: "",
+    storage: "Wadah tertutup",
+    note: "",
+    checklistDone: 4,
+    checklistTotal: 4,
+  };
+}
+
 describe("Riwayat", () => {
+  it("switches the averaging interval between 1, 5 and 10 minutes", async () => {
+    stubRows([measurement()]);
+    render(<App />);
+    await screen.findByText("0.432 V");
+    openTab("Riwayat");
+
+    expect(screen.getByRole("button", { name: "1 menit" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "5 menit" }));
+    expect(screen.getByRole("button", { name: "5 menit" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "10 menit" }));
+    expect(screen.getByRole("button", { name: "10 menit" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Detik (mentah)" }));
+    expect(screen.getByRole("button", { name: "Detik (mentah)" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("counts the saved samples per condition and pages the log 8 at a time", async () => {
+    const entries = Array.from({ length: 10 }, (_, i) =>
+      logEntry(i, i < 5 ? "FRESH" : i < 8 ? "AGING" : "STALE", `Sampel-${i + 1}`),
+    );
+    window.localStorage.setItem("coffeenose.sampleLog", JSON.stringify(entries));
+    stubRows([measurement()]);
+    render(<App />);
+    await screen.findByText("0.432 V");
+    openTab("Riwayat");
+
+    const summary = within(screen.getByRole("region", { name: "Ringkasan sampel" }));
+    expect(summary.getByText("Total sampel").nextElementSibling).toHaveTextContent("10");
+    expect(summary.getByText("FRESH").nextElementSibling).toHaveTextContent("5");
+    expect(summary.getByText("AGING").nextElementSibling).toHaveTextContent("3");
+    expect(summary.getByText("STALE").nextElementSibling).toHaveTextContent("2");
+
+    const log = within(screen.getByRole("region", { name: "Log sampel" }));
+    expect(log.getByText("Menampilkan 1–8 dari 10 sampel")).toBeInTheDocument();
+    fireEvent.click(log.getByRole("button", { name: "Halaman berikutnya" }));
+    expect(log.getByText("Menampilkan 9–10 dari 10 sampel")).toBeInTheDocument();
+  });
+
+  it("searches and filters the sample log, and shows the details of the picked row", async () => {
+    const entries = [
+      logEntry(1, "FRESH", "Pagi-A"),
+      logEntry(2, "STALE", "Siang-B"),
+      logEntry(3, "AGING", "Sore-C"),
+    ];
+    window.localStorage.setItem("coffeenose.sampleLog", JSON.stringify(entries));
+    stubRows([measurement()]);
+    render(<App />);
+    await screen.findByText("0.432 V");
+    openTab("Riwayat");
+
+    const log = within(screen.getByRole("region", { name: "Log sampel" }));
+    fireEvent.click(log.getByRole("button", { name: "STALE" }));
+    expect(log.getByText("Siang-B")).toBeInTheDocument();
+    expect(log.queryByText("Pagi-A")).not.toBeInTheDocument();
+
+    fireEvent.click(log.getByRole("button", { name: "Semua" }));
+    fireEvent.change(log.getByLabelText("Cari sampel"), { target: { value: "sore" } });
+    expect(log.getByText("Sore-C")).toBeInTheDocument();
+    expect(log.queryByText("Siang-B")).not.toBeInTheDocument();
+
+    fireEvent.click(log.getByText("Sore-C"));
+    const detail = within(screen.getByRole("region", { name: "Detail sampel terpilih" }));
+    expect(detail.getByRole("heading", { name: "Sore-C" })).toBeInTheDocument();
+    expect(detail.getByText("4 dari 4")).toBeInTheDocument();
+
+    fireEvent.change(log.getByLabelText("Cari sampel"), { target: { value: "tidak-ada" } });
+    expect(log.getByText("Tidak ada sampel yang cocok")).toBeInTheDocument();
+  });
+
   it("shows a table per sensor with average, min, max and count", async () => {
     stubRows([measurement()]);
     render(<App />);
@@ -187,6 +301,8 @@ describe("Perangkat", () => {
     expect(status.getAllByText("Terhubung").length).toBeGreaterThan(0);
 
     const sensors = within(screen.getByRole("region", { name: "Kelengkapan sensor" }));
+    expect(sensors.getByText("ADS1115 0x48 · A0")).toBeInTheDocument();
+    expect(sensors.getByText("ADS1115 0x49 · A1")).toBeInTheDocument();
     expect(sensors.getAllByText("Lengkap").length).toBe(3);
     expect(sensors.getAllByText("Tidak ada pembacaan, cek kabel dan sensor").length).toBe(3);
   });
