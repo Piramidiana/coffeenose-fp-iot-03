@@ -1,6 +1,6 @@
 # CoffeeNose Local Infrastructure — Phase 1A / 1B / Phase 2 dashboard
 
-Docker Compose defines four local services: Eclipse Mosquitto, Node-RED, InfluxDB 2.x, and Grafana. Phase 2 uses password authentication and topic ACLs on Mosquitto while keeping the host listener loopback-only. Test credentials are explicitly SIMULATED; no physical device credentials are provisioned. No hardware is configured. FastAPI/SQLite/React remain preserved legacy components and are not changed by this stack.
+Docker Compose defines four local services: Eclipse Mosquitto, Node-RED, InfluxDB 2.x, and Grafana. Mosquitto uses password authentication and topic ACLs. A dedicated U1 account has now been provisioned and tested against the broker/Node-RED using explicitly `SIMULATED` data, but the host listener remains loopback-only pending a safe LAN/firewall scope. No ESP32 upload or device connectivity is verified. FastAPI/SQLite/React remain preserved legacy components and are not changed by this stack.
 
 ## Prerequisites
 
@@ -61,7 +61,7 @@ Run this from `infrastructure/`. Do **not** use `down --volumes` to apply port o
 
 | Service | URL / endpoint | Notes |
 |---|---|---|
-| Mosquitto | `127.0.0.1:1883` | MQTT TCP, anonymous development access only |
+| Mosquitto | `127.0.0.1:1883` | MQTT TCP with password authentication and topic ACL; simulated test identities and U1 account exist, but the host listener is still loopback-only |
 | Node-RED | `http://127.0.0.1:1880` | Editor has no login in this local scaffold; loopback only |
 | InfluxDB | `http://127.0.0.1:8086` | Initial admin account from `.env` |
 | Grafana | `http://127.0.0.1:3000` | Admin account from `.env`; datasource provisioned to `http://influxdb:8086` |
@@ -72,7 +72,7 @@ Open the automatically provisioned **CoffeeNose / CoffeeNose - Telemetry** dashb
 
 - `127.0.0.1:1883` is the native MQTT TCP listener, not an HTTP website. Opening it in a browser may show `ERR_EMPTY_RESPONSE`; test with an MQTT client or the Node-RED broker connection instead. TCP reachability alone does not prove MQTT authentication or ACL behavior.
 - Grafana's `GF_SECURITY_ADMIN_USER` and `GF_SECURITY_ADMIN_PASSWORD` initialize the first-run admin account; they do not overwrite an account in an existing `grafana_data` volume. If the current `.env` pair is rejected, retain the volume and back up `/var/lib/grafana` before resetting the stored admin password.
-- A successful Grafana login does not guarantee its InfluxDB datasource token works. The current Compose passes `INFLUXDB_TOKEN` to both Node-RED and Grafana; if InfluxDB accepts the `.env` username/password but API requests return 401, the token in `.env` may not be the token initialized in the persistent InfluxDB state. Create scoped read/write service tokens in InfluxDB, then update dependent service configuration and recreate only those containers after backup. Do not paste token values into chat or logs.
+- A successful Grafana login does not guarantee its InfluxDB datasource token works. Compose provides the separate `INFLUXDB_GRAFANA_TOKEN` reader token to Grafana and `INFLUXDB_NODERED_TOKEN` writer token to Node-RED; the bootstrap token is not used by either application. Do not paste token values into chat or logs.
 
 Safe password reset after a verified backup (PowerShell, from `infrastructure/`; it applies the current local `.env` value without printing it):
 
@@ -129,17 +129,17 @@ This removes the Compose named volumes. Do not run this as routine cleanup.
 
 ## Security and limitations
 
-- Mosquitto allows anonymous access for the initial local prototype. It is only published on loopback and must not be exposed to LAN/internet. `mosquitto/config/mosquitto-secure.conf.example` and `acl.example` are unactivated templates for per-device publish ACLs and a read-only Node-RED service account. Do not copy/activate them until password-file provisioning, Node-RED encrypted broker credentials, ACL tests, backup and firewall checks are ready.
-- A secure LAN rollout must keep the host port bound to a specific trusted LAN interface (not `0.0.0.0`), restrict Windows Defender Firewall inbound TCP 1883 to the ESP32/test subnet, and verify there is no router port-forward/internet exposure. Prefer TLS with managed CA/device trust; if a trusted isolated LAN is selected for a temporary demo, record the residual plaintext risk. Anonymous MQTT must never be exposed.
-- Device broker usernames must equal assigned `device_id`; generated Mosquitto password files are private and ignored by Git. Device users publish only `coffeenose/%u/telemetry` and `coffeenose/%u/status`. A separate username `nodered.ingest` reads those topic patterns only. Store Node-RED's broker password in its encrypted credentials store, not the flow export. Firmware credentials belong only in its ignored secrets header.
-- `mosquitto_auth` is a named volume mounted read-only by Mosquitto. It contains the hashed `password_file` and runtime `acl.conf` with owner `1883:1883` and mode `0600`; the source ACL policy is `mosquitto/config/acl.conf`. Re-provision the ACL copy and refresh the tested full-volume backup after changing that policy. The `.env` stores only local SIMULATED test account passwords; no physical-device password is present.
+- Mosquitto requires password authentication and applies topic ACLs. The host listener remains loopback-only because Windows currently classifies Wi-Fi as a **Public** network and the ESP32's reserved source IP is not yet known. Do not widen the listener until a host-interface/device-source-specific firewall scope and no-router-forward condition are confirmed.
+- A LAN listener must bind only to the confirmed laptop Wi-Fi address (preserving `127.0.0.1` for local clients), never `0.0.0.0`; firewall TCP 1883 should be limited to the known ESP32 address, on the appropriate profile, with router/internet exposure ruled out. Prefer TLS; the existing firmware uses plaintext MQTT. The owner has accepted that residual plaintext risk for the intended local network, but the Public profile and broad `/24` scope still need resolution before LAN exposure. Anonymous MQTT must never be exposed.
+- Device usernames need not equal `device_id`: `coffeenose-u1` is explicitly allowed only to publish `coffeenose/U1/telemetry` and `coffeenose/U1/status`. Existing SIMULATED users retain their own topics. `nodered.ingest` reads `coffeenose/+/telemetry` and `/status`. The ACL uses explicit user rules (not a global `%u` pattern) so U1 receives no additional write topics. Firmware credentials remain only in its ignored secrets header.
+- `mosquitto_auth` is an external named volume mounted read-only by Mosquitto. It contains the hashed `password_file` and runtime `acl.conf` with owner `1883:1883` and mode `0600`; the source ACL policy is `mosquitto/config/acl.conf`. The runtime copy was updated and normalized-content checked against the source. A protected pre-change auth-volume backup is stored outside Git under the current Windows user's DPAPI. The `.env` was not edited.
 - Node-RED editor has no admin authentication; loopback binding is the protection for this local-only milestone. Do not widen the port binding. Broker/Influx credentials for future flows must use Node-RED's encrypted credential fields and must not be exported into flow JSON.
 - Grafana datasource uses `INFLUXDB_GRAFANA_TOKEN` from environment; Node-RED receives the separate `INFLUXDB_NODERED_TOKEN`. The InfluxDB bootstrap token is no longer passed to either application. Ensure both scoped token variables are set before recreating those services.
 - The shared network is a project-scoped bridge, not Docker `internal: true`: on the validated Docker Desktop setup, `internal: true` left runtime published ports unattached and host URLs unreachable even though rendered Compose config showed bindings. Host publications remain explicitly loopback-only.
 - No healthchecks are configured because portable, reliable probes across the pinned images were not established in this milestone. Compose dependency ordering is not a readiness guarantee.
 - The checked-in Node-RED flow handles telemetry and status/LWT separately; status uses observation time and retained-delivery metadata. The local deployment was tested with SIMULATED online/offline and Will messages. Hardware and ML remain unimplemented.
 - The Phase 2 dashboard is provisioned from `grafana/provisioning/dashboards/coffeenose.yml` and `grafana/dashboards/coffeenose-telemetry.json`. It includes an explicit origin banner, UTC time picker, origin/unit/sample filters, raw S1–S6 trend plot, latest-100 telemetry/quality table, measurement-phase timeline, and an UNKNOWN status explanation. The current SIMULATED fixture has readings for S1/S3/S5/S6 only; missing S2/S4 remain absent rather than zero.
-- Dashboard status is intentionally UNKNOWN: Phase 1B does not ingest `device_status`/LWT and no hardware has been verified. The 100-row table is not a CSV export; complete ≥200-row canonical export remains unimplemented.
+- Dashboard status is derived from `device_status`/LWT and runtime-tested with SIMULATED events; it is not evidence of physical-device status. The 100-row dashboard table is not the separate canonical CSV export; the exporter has passed a 200-row SIMULATED reconciliation.
 - Version tags are explicit; review pinned image updates/security advisories deliberately rather than using `latest`.
 
 ## Phase 1B telemetry flow
@@ -191,7 +191,7 @@ Dashboard provisioning is automatic at Grafana startup/reprovisioning:
 
 Compose mounts the provider and dashboard directories read-only. `docker compose up -d` provisions/updates the dashboard without removing the existing `grafana_data` volume. Open Grafana at `http://127.0.0.1:3000`, then **Dashboards → CoffeeNose → CoffeeNose - Telemetry**.
 
-The dashboard defaults to origin `SIMULATED`; its native time picker is UTC. `unit_id` options come from the Influx `unit_id` tag (the MQTT device identity is the same tag); `sample_id` supports multi-select comparison. All plotted sensor values are raw Volts. The history table shows at most 100 recent matching rows and available fields; it is not the full-range CSV export. The phase timeline is measurement metadata only. Device status remains explicitly UNKNOWN because the pipeline has no status/LWT points.
+The dashboard defaults to origin `SIMULATED`; its native time picker is UTC. `unit_id` options come from the Influx `unit_id` tag (the MQTT device identity is the same tag); `sample_id` supports multi-select comparison. All plotted sensor values are raw Volts. The history table shows at most 100 recent matching rows and available fields; it is not the full-range CSV export. The phase timeline is measurement metadata only. Device status is derived from `device_status`/LWT and was runtime-tested with SIMULATED records; no physical device status is verified.
 
 ## Troubleshooting password and stale port bindings
 

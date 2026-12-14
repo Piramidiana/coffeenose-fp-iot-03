@@ -58,7 +58,7 @@ The Node-RED telemetry flow writes line protocol to `/api/v2/write` with nanosec
 
 ### Phase 2 dashboard notes
 
-The provisioned Grafana dashboard filters `sensor_telemetry` by the schema-backed `unit_id`, `data_origin`, and `sample_id` tags and native dashboard time range. It queries raw `s1`–`s6` values in Volts and pivots recent points into a metadata/history table. Omitted nullable fields remain absent/blank; dashboard queries do not synthesize zeros. Because Phase 1B does not write `device_status`, device availability remains UNKNOWN in the dashboard.
+The provisioned Grafana dashboard filters `sensor_telemetry` by the schema-backed `unit_id`, `data_origin`, and `sample_id` tags and native dashboard time range. It queries raw `s1`–`s6` values in Volts and pivots recent points into a metadata/history table. Omitted nullable fields remain absent/blank; dashboard queries do not synthesize zeros. Phase 2 adds a separate `device_status` flow; status/LWT has been runtime-tested with SIMULATED messages only and does not verify physical-device availability.
 
 ## Device status point
 

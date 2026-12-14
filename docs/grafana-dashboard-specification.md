@@ -1,6 +1,6 @@
 # Grafana Dashboard Specification
 
-**Status:** Phase 2 Grafana dashboard implemented and locally provisioned from files. The legacy React dashboard remains preserved; CSV export acceptance remains outstanding.
+**Status:** Phase 2 Grafana dashboard implemented and locally provisioned from files. The legacy React dashboard remains preserved. The separate canonical CSV v1 export script has passed a 200-row SIMULATED reconciliation; the dashboard history table itself remains capped at 100 rows and is not the exporter.
 
 ## Datasource and variables
 
@@ -23,7 +23,7 @@
 
 The history query/export must preserve canonical CSV order from `data-contract.md`, including timestamp, unit/sample/cycle/phase, channels, optional fields, origin, message ID and ADC counts serialization. Export all rows selected by the user, not only the most recent 100. Acceptance gate: query and export a fixture containing **at least 200 records**, reconcile exported row count with selected query, verify required header/order, nulls, origin and `adc_counts` JSON. If Grafana UI/query limits truncate results, use a documented paged/chunked InfluxDB export; never call a truncated export complete.
 
-Dashboard provisioning, panel JSON and query syntax are validated for the Phase 2 local deployment below. Complete CSV export behavior remains a later acceptance gate.
+Dashboard provisioning, panel JSON and query syntax are validated for the Phase 2 local deployment below. The separately implemented canonical exporter is described in `infrastructure/scripts/export-canonical-csv.js`; its SIMULATED 200-row check does not imply physical DEVICE data or remove the dashboard table's 100-row display limit.
 
 ## Phase 2 implementation
 

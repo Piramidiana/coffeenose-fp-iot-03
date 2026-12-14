@@ -1,5 +1,7 @@
 # CoffeeNose Hardware Specification
 
+> **Current hardware source update:** See [`hardware/hardware-inventory.md`](hardware/hardware-inventory.md), [`hardware/hardware-unknowns.md`](hardware/hardware-unknowns.md), and [`hardware/hardware-verification-checklist.md`](hardware/hardware-verification-checklist.md) for the user-provided EasyEDA infographic and official user mapping. That mapping is **VERIFIED FROM USER / VERIFIED FROM DESIGN**, not VERIFIED ON HARDWARE.
+
 Status key:
 - `CONFIRMED FROM USER INVENTORY/PHOTO`: explicitly supplied or visible.
 - `DESIGN REFERENCE ONLY`: shown in a design/infographic, not independently verified on assembled hardware.
@@ -29,18 +31,12 @@ Status key:
 | 8-contact sensor socket | CONFIRMED FROM USER INVENTORY | Pin mapping and compatible sensor models unknown. |
 | Green 2-pin screw terminal | CONFIRMED FROM USER INVENTORY | Net assignment unknown. |
 
-The current firmware source now contains the above source-derived ADS1115 mapping behind `COFFEENOSE_ENABLE_ADC=0`. This is software integration only: it does not upgrade any evidence status or authorize enabling acquisition.
+The current firmware source now contains the official user/design ADS1115 channel table and, behind `COFFEENOSE_ENABLE_ADC=0`, explicitly initializes the shared I²C bus on GPIO6/7. This is software-source alignment only: it does not upgrade physical evidence status or authorize enabling acquisition.
 
-## Design references only
-An earlier PCB infographic depicts:
-- ESP32-C3 SuperMini.
-- Two ADS1115 ADCs at I2C addresses `0x48` and `0x49`.
-- SDA GPIO6 and SCL GPIO7.
-- Relay control GPIO10.
-- Six sensor channels, with proposed load resistors shown as 10 kΩ, 200 kΩ, 20 kΩ, 10 kΩ, 10 kΩ, 10 kΩ.
-These values are NOT verified against the physical PCB photo, schematic, BOM, or assembled board. Do not hardcode them as confirmed configuration.
+## Official user/design mapping — not hardware verification
+The user-provided `Infografis_E-Nose_6_Sensor_ESP32-C3.pdf` (EasyEDA Schematic1/PCB1) and accompanying direct user statement define the official mapping: S1 MQ-135 / `0x48` A0 / 10 kΩ; S2 MQ-3 / `0x48` A1 / 200 kΩ; S3 MQ-2 / `0x48` A2 / 20 kΩ; S4 MQ-7 / `0x48` A3 / 10 kΩ; S5 MQ-4 / `0x49` A0 / 10 kΩ; S6 MQ-8 / `0x49` A1 / 10 kΩ. The design/user mapping also specifies ESP32-C3 SuperMini, SDA GPIO6, SCL GPIO7, relay GPIO10 active HIGH, external ADS1115s, Q1/Q2 3.3↔5 V I²C level shifting, J1 5 V supply, and the depicted power distribution.
 
-The earlier infographic's SDA GPIO6, SCL GPIO7, relay GPIO10, dual-ADS1115 addresses and load-resistor values remain design references, not confirmation. Rifky's sketch calls `Wire.begin()` with no explicit pins; that does not identify which GPIOs the board core selected or prove PCB routing.
+These facts are **VERIFIED FROM USER / VERIFIED FROM DESIGN** only. Fitted parts, net continuity, exact values, electrical levels, power-path behavior and safe operation remain **UNKNOWN** until hardware inspection/measurement. See the evidence register and checklist. Firmware now explicitly requests SDA GPIO6/SCL GPIO7 in the gated acquisition path; it still uses a provisional generic DevKit board profile, has no relay output and no MQ-7-specific heater cycle. Do not enable acquisition or outputs.
 
 The concept presentation mentions TGS2602, MQ-135, MQ-3, MH-Z19 CO2, and BME280. Their physical availability and installation are not confirmed by the user's inventory.
 

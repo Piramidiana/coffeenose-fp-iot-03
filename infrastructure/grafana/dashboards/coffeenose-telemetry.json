@@ -274,7 +274,7 @@
         "type": "influxdb",
         "uid": "coffeenose-influxdb"
       },
-      "description": "Status comes from device_status. Retained status is shown stale/possibly stale; no hardware validity is implied. Runtime query validation is pending.",
+      "description": "Status comes from device_status. Retained status is shown stale/possibly stale; the query was runtime-tested with SIMULATED records and does not imply physical hardware validity.",
       "gridPos": {
         "h": 6,
         "w": 24,

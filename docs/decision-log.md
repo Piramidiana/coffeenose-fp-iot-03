@@ -31,7 +31,7 @@ Approved decisions define the target. Historical approvals remain for provenance
 - Decision: Primary target is ESP32-C3 → Wi-Fi/MQTT → Eclipse Mosquitto → Node-RED → InfluxDB → Grafana.
 - Legacy handling: Keep FastAPI, SQLite, React, HTTP simulator/export, existing contract and diagnostics source. Do not delete, migrate or dual-write without explicit approval and acceptance gates.
 - Rationale: Set one architecture as source of truth for subsequent development.
-- Implementation state: Phase 1A/1B, Phase 2 dashboard and Phase 3 MQTT transport code have been locally implemented/tested to the limits in `progress.md`; Phase 3 firmware build is not verified. Rifky's separate legacy topic/schema/dashboard remain migration evidence only. No source/data migration or cutover.
+- Implementation state: Phase 1A/1B, Phase 2 dashboard and Phase 3 MQTT transport code have been locally implemented/tested to the limits in `progress.md`; generic ESP32-C3 compile-only build passed with ADC disabled, while exact SuperMini compatibility, upload and physical integration remain unverified. Rifky's separate legacy topic/schema/dashboard remain migration evidence only. No source/data migration or cutover.
 - Date: 2026-12-10.
 
 ### D-019 — Phase 1 firmware integration

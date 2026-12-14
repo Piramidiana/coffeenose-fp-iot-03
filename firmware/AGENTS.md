@@ -8,24 +8,23 @@ ESP32-C3, C++ with PlatformIO/Arduino. Target flow is six-channel acquisition on
 
 ## Rifky source evidence — not hardware verification
 
-`progress_rifki/sketch_dec10a.ino` documents ESP32-C3, Adafruit ADS1X15, implicit-pin `Wire.begin()`, two requested ADS1115 instances (`0x48`, `0x49`), `GAIN_ONE`, `computeVolts()`, and the S1–S6 channel mapping recorded in `docs/pinout-and-wiring.md`. Classify all of these as **VERIFIED FROM SOURCE / NOT VERIFIED ON HARDWARE** until board/PCB/electrical evidence confirms them.
+`progress_rifki/sketch_dec10a.ino` is source evidence for Adafruit ADS1X15, addresses `0x48`/`0x49`, `GAIN_ONE`, `computeVolts()` and channel order, not physical verification. The current user-provided EasyEDA infographic/mapping additionally specifies ESP32-C3 SuperMini, SDA/SCL GPIO6/7, sensor model/RL mapping, and GPIO10 relay design. Current gated firmware explicitly configures GPIO6/7 and mirrors sensor metadata. Classify firmware facts as **VERIFIED FROM SOURCE**, design mapping as **VERIFIED FROM DESIGN / USER**, and all actual board population/wiring/levels/range as **UNKNOWN** until measured.
 
 The source hardcodes Wi-Fi credentials and has other defects documented in `docs/migration-plan.md`; never copy or print the credentials. Do not treat this legacy sketch as the current Phase 3 firmware.
 
-## Hardware facts — UNKNOWN/PENDING
+## User/design evidence and remaining unknowns
 
-- Exact board variant and actual GPIO pinout.
-- S1–S6 sensor models, population and mapping.
-- SDA/SCL GPIOs (the source calls default `Wire.begin()`); I²C voltage/pullups and actual ADS1115 population/addresses.
-- Physical ADC channel wiring, electrical voltage range/front-end and whether `GAIN_ONE` is safe for the connected signals.
-- Load resistors/topology and safe sensor power/warm-up.
+- User confirms the received PCB configuration follows the supplied design, including intended ESP32-C3 SuperMini, S1–S6 mapping, GPIO6/7, ADS1115 addresses `0x48`/`0x49`, and voltage/power-distribution configuration. Classify as **VERIFIED BY USER / DESIGN**, not independent measurement or VERIFIED ON HARDWARE.
+- Numeric rail/input readings, transient maxima, current capacity, pull-up levels, exact fitted component identity, independent continuity and whether `GAIN_ONE` is safe remain UNKNOWN.
+- Exact fitted board upload/USB behavior and physical ADC channel readings remain untested.
+- Sensor response, warm-up, safe operating conditions and gas calibration remain UNKNOWN.
 - Relay driver, active polarity, pump voltage/current/supply/wiring.
 
-Infographic references such as GPIO6/7, GPIO10 or ADS1115 `0x48`/`0x49` are not confirmed. Do not assume them.
+The user confirmation is sufficient to record design conformity. Do not invent numeric measurements or upgrade that evidence to VERIFIED BY INDEPENDENT MEASUREMENT / VERIFIED ON HARDWARE.
 
 ## Acquisition and safety
 
-- ADC acquisition defaults off (`COFFEENOSE_ENABLE_ADC=0`). Do not change this for device operation until exact device, circuit, range, gain, mapping, I²C pins/levels and safe voltage are confirmed.
+- ADC acquisition defaults off (`COFFEENOSE_ENABLE_ADC=0`). A separate explicit opt-in PlatformIO environment compiles with ADC enabled; do not flash/use it until the user explicitly says ready for supervised ADC testing and analog input limits are reviewed.
 - Keep `s1`–`s6` raw channel voltage in Volts. Raw integer ADC counts may be separate optional metadata; do not replace volts or invent conversion.
 - No ppm from MQ voltage absent validated sensor-specific calibration.
 - Do not energize GPIO outputs, relay, pump or heaters. Do not power loads from GPIO.

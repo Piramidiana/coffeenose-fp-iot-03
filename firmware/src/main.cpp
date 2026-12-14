@@ -31,6 +31,8 @@ constexpr uint32_t kWifiRetryMs = 10000;
 constexpr uint32_t kBackoffMaxMs = 60000;
 constexpr uint32_t kSampleIntervalMs = 1000;
 constexpr char kAllowedPhases[][10] = {"IDLE", "BASELINE", "SAMPLING", "RECOVERY", "ERROR"};
+constexpr int kI2cSdaPin = 6;
+constexpr int kI2cSclPin = 7;
 
 struct TelemetryRecord {
   uint32_t cycleNo;
@@ -60,9 +62,31 @@ uint32_t nextSampleAt = 0;
 uint32_t mqttBackoffMs = 1000;
 bool statusOnlinePublished = false;
 bool timeConfigured = false;
+bool wifiConnectedLogged = false;
 bool adcReady[2] = {false, false};
+bool i2cReady = false;
 Adafruit_ADS1115 ads48;
 Adafruit_ADS1115 ads49;
+#if COFFEENOSE_ENABLE_ADC
+struct SensorChannelConfig {
+  const char* sensorModel;
+  uint8_t adcIndex;
+  uint8_t adcAddress;
+  uint8_t adcChannel;
+  uint32_t loadResistanceOhms;
+};
+
+// Design/user mapping metadata only. RL is not used for concentration or
+// calibration calculations; physical population and wiring remain unverified.
+constexpr SensorChannelConfig kSensorChannels[6] = {
+    {"MQ-135", 0, 0x48, 0, 10000},
+    {"MQ-3",   0, 0x48, 1, 200000},
+    {"MQ-2",   0, 0x48, 2, 20000},
+    {"MQ-7",   0, 0x48, 3, 10000},
+    {"MQ-4",   1, 0x49, 0, 10000},
+    {"MQ-8",   1, 0x49, 1, 10000},
+};
+#endif
 char willPayload[kPayloadCapacity];
 char statusTopic[128];
 
@@ -244,11 +268,16 @@ void serviceNetwork() {
   if (WiFi.status() != WL_CONNECTED &&
       static_cast<int32_t>(now - nextWifiAttempt) >= 0 &&
       strlen(COFFEENOSE_WIFI_SSID) > 0) {
+    wifiConnectedLogged = false;
     Serial.println("Wi-Fi disconnected; retrying.");
     WiFi.disconnect();
     WiFi.begin(COFFEENOSE_WIFI_SSID, COFFEENOSE_WIFI_PASSWORD);
     nextWifiAttempt = now + kWifiRetryMs;
     statusOnlinePublished = false;
+  }
+  if (WiFi.status() == WL_CONNECTED && !wifiConnectedLogged) {
+    wifiConnectedLogged = true;
+    Serial.println("Wi-Fi connected.");
   }
   if (WiFi.status() == WL_CONNECTED && !timeConfigured) {
     configTime(0, 0, "pool.ntp.org", "time.nist.gov");
@@ -270,13 +299,21 @@ void serviceNetwork() {
 }  // namespace
 
 #if COFFEENOSE_ENABLE_ADC
-// This path is compile-time disabled in the checked-in PlatformIO profile.
-// Enabling it requires hardware-owner verification of I2C pins/levels,
-// ADS1115 population, sensor wiring, voltage limits and GAIN_ONE safety.
+// This path is compile-time disabled in the default PlatformIO profile.
+// The user confirms design conformity; enable only after explicit test
+// readiness and review of analog input limits and GAIN_ONE safety.
 void initializeAdcs() {
-  Wire.begin();  // Deliberately no invented SDA/SCL GPIOs; uses core defaults.
-  adcReady[0] = ads48.begin(0x48);
-  adcReady[1] = ads49.begin(0x49);
+  if (!Wire.begin(kI2cSdaPin, kI2cSclPin)) {
+    i2cReady = false;
+    adcReady[0] = false;
+    adcReady[1] = false;
+    Serial.println("I2C initialization failed on configured GPIO6/GPIO7; ADC channels remain null.");
+    return;
+  }
+  i2cReady = true;
+  // Both ADS1115 instances share the one initialized ESP32-C3 I2C bus.
+  adcReady[0] = ads48.begin(0x48, &Wire);
+  adcReady[1] = ads49.begin(0x49, &Wire);
   if (adcReady[0]) ads48.setGain(GAIN_ONE);
   if (adcReady[1]) ads49.setGain(GAIN_ONE);
   Serial.printf("ADS1115 address ACK at source-config addresses: 0x48=%s 0x49=%s\n",
@@ -296,42 +333,56 @@ void sampleAdcs() {
   TelemetryRecord record{};
   record.cycleNo = ++nextCycle;
   record.phase = "SAMPLING";
-  const uint8_t adcIndex[6] = {0, 0, 0, 0, 1, 1};
-  const uint8_t adcAddress[2] = {0x48, 0x49};
-  const uint8_t adcChannel[6] = {0, 1, 2, 3, 0, 1};
   bool initializationAttempted[2] = {false, false};
   for (uint8_t i = 0; i < 6; ++i) {
-    const uint8_t selectedAdc = adcIndex[i];
+    const SensorChannelConfig& channel = kSensorChannels[i];
+    const uint8_t selectedAdc = channel.adcIndex;
+    if (!i2cReady) {
+      Serial.printf("ADC sensor=%s address=0x%02X A%u unavailable; telemetry null\n",
+                    channel.sensorModel, channel.adcAddress, channel.adcChannel);
+      continue;
+    }
     if (!adcReady[selectedAdc] && !initializationAttempted[selectedAdc]) {
       initializationAttempted[selectedAdc] = true;
       adcReady[selectedAdc] = selectedAdc == 0
-          ? ads48.begin(adcAddress[selectedAdc])
-          : ads49.begin(adcAddress[selectedAdc]);
+          ? ads48.begin(channel.adcAddress, &Wire)
+          : ads49.begin(channel.adcAddress, &Wire);
       if (adcReady[selectedAdc]) {
         if (selectedAdc == 0) ads48.setGain(GAIN_ONE);
         else ads49.setGain(GAIN_ONE);
       }
     }
-    if (!adcReady[selectedAdc] || !adcResponds(adcAddress[selectedAdc])) {
+    if (!adcReady[selectedAdc] || !adcResponds(channel.adcAddress)) {
       adcReady[selectedAdc] = false;
+      Serial.printf("ADC sensor=%s address=0x%02X A%u unavailable; telemetry null\n",
+                    channel.sensorModel, channel.adcAddress, channel.adcChannel);
       continue;
     }
-    const int16_t count = adcIndex[i] == 0
-        ? ads48.readADC_SingleEnded(adcChannel[i])
-        : ads49.readADC_SingleEnded(adcChannel[i]);
+    const int16_t count = selectedAdc == 0
+        ? ads48.readADC_SingleEnded(channel.adcChannel)
+        : ads49.readADC_SingleEnded(channel.adcChannel);
     // A zero count is a valid conversion. The ACK checks on both sides catch
     // a bus/device loss; the library itself has no explicit conversion error.
-    if (count < 0 || !adcResponds(adcAddress[selectedAdc])) {
+    if (count < 0 || !adcResponds(channel.adcAddress)) {
       adcReady[selectedAdc] = false;
+      Serial.printf("ADC sensor=%s address=0x%02X A%u conversion unavailable; telemetry null\n",
+                    channel.sensorModel, channel.adcAddress, channel.adcChannel);
       continue;
     }
-    const float volts = adcIndex[i] == 0
+    const float volts = selectedAdc == 0
         ? ads48.computeVolts(count) : ads49.computeVolts(count);
-    if (!isfinite(volts)) continue;
+    if (!isfinite(volts)) {
+      Serial.printf("ADC sensor=%s address=0x%02X A%u non-finite conversion; telemetry null\n",
+                    channel.sensorModel, channel.adcAddress, channel.adcChannel);
+      continue;
+    }
     record.available[i] = true;
     record.countsAvailable[i] = true;
     record.counts[i] = count;
     record.volts[i] = volts;
+    Serial.printf("ADC sensor=%s address=0x%02X A%u raw=%d voltage=%.6f V\n",
+                  channel.sensorModel, channel.adcAddress, channel.adcChannel,
+                  count, static_cast<double>(volts));
   }
   queueTelemetry(record);
 }

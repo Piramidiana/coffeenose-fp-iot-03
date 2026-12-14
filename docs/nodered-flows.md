@@ -1,6 +1,6 @@
 # Node-RED Flow Specification
 
-**Status:** Telemetry ingestion is implemented and locally runtime-tested. Status/LWT validation/storage was deployed to the local flow and runtime-tested with simulated online/offline and abrupt-disconnect Will messages. Broker auth/ACL rollout and production-grade durable delivery remain unimplemented.
+**Status:** Telemetry ingestion is implemented and locally runtime-tested. Status/LWT validation/storage was deployed to the local flow and runtime-tested with simulated online/offline and abrupt-disconnect Will messages. Mosquitto password authentication and topic ACLs are active for the loopback-only local stack; some active-broker denial probes remain outstanding. Production-grade durable delivery remains unimplemented.
 
 ## Telemetry flow
 
@@ -34,7 +34,7 @@ Source export is `infrastructure/nodered/flows.json`; validation/ledger/line-pro
 
 The localfilesystem context ledger uses a SHA-256 hash, has a hard limit of 100,000 identities, and does not evict entries. Filesystem context persistence is not a transactional WAL: abrupt process/host failure can occur before context flush or between Influx success and ledger commit. Writes are serialized within one Node-RED process, but this is not a distributed lock. There is no broker dead-letter queue, durable MQTT-to-Influx outbox, retry scheduler, ledger cleanup policy, or exactly-once guarantee. Failed writes remove the pending ledger entry so a redelivery can retry; operators must inspect bounded diagnostics and verify data after outages.
 
-Status flow was deployed while preserving the existing Node-RED tabs and runtime-tested locally with SIMULATED records. The Grafana query was evaluated against InfluxDB. No physical device status is present or claimed; secure broker authentication/ACL is not yet activated.
+Status flow was deployed while preserving the existing Node-RED tabs and runtime-tested locally with SIMULATED records. The Grafana query was evaluated against InfluxDB. No physical device status is present or claimed; no physical-device credentials are provisioned.
 
 ## Rifky Progres 1 fragment — compatibility findings
 
