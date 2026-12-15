@@ -19,13 +19,18 @@ Adafruit_ADS1115 ads1;  // 0x48: s1..s4
 Adafruit_ADS1115 ads2;  // 0x49: s5..s6
 bool ads1_ok = false, ads2_ok = false;
 
+void tryInitAds() {
+  Wire.setClock(10000);
+  if (!ads1_ok && ads1.begin(0x48)) { ads1_ok = true; ads1.setGain(GAIN_ONE); Wire.setClock(10000); }
+  if (!ads2_ok && ads2.begin(0x49)) { ads2_ok = true; ads2.setGain(GAIN_ONE); Wire.setClock(10000); }
+}
+
 void setup() {
   Serial.begin(115200);
   pinMode(RELAY_PIN, OUTPUT);
   digitalWrite(RELAY_PIN, LOW);     // relay pompa, mati saat start; logika nyala per fase menyusul
-  Wire.begin(6, 7);                 // SDA=GPIO6, SCL=GPIO7 (sesuai PCB)
-  if (ads1.begin(0x48)) { ads1_ok = true; ads1.setGain(GAIN_ONE); }
-  if (ads2.begin(0x49)) { ads2_ok = true; ads2.setGain(GAIN_ONE); }
+  Wire.begin(6, 7, 10000);          // SDA=GPIO6, SCL=GPIO7 (10 kHz untuk level shifter PCB)
+  tryInitAds();
   if (!ads1_ok || !ads2_ok) Serial.println("PERINGATAN: ADS1115 tidak terdeteksi");
 }
 
@@ -37,6 +42,7 @@ void addCh(char* buf, size_t n, const char* name, bool ok, Adafruit_ADS1115& ads
 }
 
 void loop() {
+  if (!ads1_ok || !ads2_ok) tryInitAds();
   char p[300];
   snprintf(p, sizeof(p),
     "{\"unit_id\":\"%s\",\"sample_id\":\"%s\",\"label\":\"%s\",\"cycle_no\":%d,\"phase\":\"BASELINE\",",
