@@ -113,7 +113,7 @@ def main():
     ap.add_argument("--ma-window", type=int, default=5, help="titik moving average")
     ap.add_argument("--spike-window", type=int, default=9, help="titik median lokal untuk deteksi spike")
     ap.add_argument("--spike-v", type=float, default=0.3, help="ambang spike (Volt)")
-    ap.add_argument("--v-max", type=float, default=4.09, help="ambang saturasi ADS1115 GAIN_ONE")
+    ap.add_argument("--v-max", type=float, default=4.95, help="ambang saturasi ADS1115 GAIN_TWOTHIRDS (rail 5V; pakai 4.09 untuk data lama GAIN_ONE)")
     ap.add_argument("--baseline-tail-s", type=float, default=10.0)
     ap.add_argument("--min-points", type=int, default=5)
     ap.add_argument("--vc", type=float, default=5.0,

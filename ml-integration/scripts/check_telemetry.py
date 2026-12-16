@@ -4,7 +4,7 @@ Laporan per (sample_id, cycle_no):
   - jumlah titik tiap fase (BASELINE/SAMPLING/RECOVERY) -> siap ekstraksi atau belum
   - interval sampling (median) dan celah waktu terbesar
   - per kanal: titik negatif (tidak valid untuk input single-ended),
-    titik saturasi (>= batas GAIN_ONE 4.096 V), dan spike (loncatan dari median lokal)
+    titik saturasi (>= --v-max, default 4.95 V untuk GAIN_TWOTHIRDS rail 5V), dan spike (loncatan dari median lokal)
 Tidak mengubah file input.
 """
 import argparse
@@ -20,7 +20,7 @@ PHASES = ["BASELINE", "SAMPLING", "RECOVERY"]
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--telemetry", required=True)
-    ap.add_argument("--v-max", type=float, default=4.09, help="ambang saturasi ADS1115 GAIN_ONE")
+    ap.add_argument("--v-max", type=float, default=4.95, help="ambang saturasi ADS1115 GAIN_TWOTHIRDS (rail 5V; pakai 4.09 untuk data lama GAIN_ONE)")
     ap.add_argument("--spike-v", type=float, default=0.3, help="selisih dari median lokal = spike")
     ap.add_argument("--gap-s", type=float, default=5.0, help="celah waktu yang dilaporkan")
     ap.add_argument("--min-points", type=int, default=5)
