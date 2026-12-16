@@ -254,6 +254,19 @@ See `hardware-specification.md` and `pinout-and-wiring.md`. Do not mark these re
 - Limitations/blockers: Readings relied on temporary manual `3V3`/`SCL` jumpers and `10 kHz` I²C; `s2` approached the `GAIN_ONE` (`±4.096 V`) ceiling; target MQTT → Node-RED → InfluxDB → Grafana stack was not yet tested with physical `U1` over LAN.
 - Next step: Solder permanent PCB connections for ESP32 `3V` and `GPIO7/SCL`, tidy the J1 wire strand, review `s2` input voltage margin under `GAIN_ONE`, then proceed to multi-phase sampling and MQTT LAN testing.
 
+### 2026-12-17 — Pump wiring fix, GAIN_TWOTHIRDS update, and U1 FRESH+AGING capture (30 samples)
+- Changes:
+  - Verified SMD load resistor markings on PCB photo (`RL1/4/5/6 = 1002` / 10 kΩ, `RL3 = 2002` / 20 kΩ, `RL2 = 2003` / 200 kΩ), confirming why `s2` (MQ-3) baseline sits near ~3.8–4.0 V.
+  - Reconnected and verified physical pump wiring on `J3` NO/COM dry contact (`J1 +5V → J3 COM`, `J3 NO → pump blue`, `pump white → J1 GND`).
+  - Updated `firmware-coffeenose/firmware_serial_only/firmware_serial_only.ino`: changed `ads1` (`0x48`, `s1`–`s4`) gain from `GAIN_ONE` to `GAIN_TWOTHIRDS` (`±6.144 V` FSR, bounded by 5 V supply rail) to prevent `s2` clipping at `4.096 V` (ML extraction should pass `--v-max 4.95` to `extract_features.py`), and changed `pindahFase()` to `setPompa(f != F_IDLE)` so pump load/airflow stabilize during `BASELINE` (60 s clean air) through `SAMPLING` (60 s) and `RECOVERY` (90 s), eliminating pump-turn-on sag/cooling shock between `BASELINE` and `SAMPLING`.
+  - Captured and exported 30 complete U1 `DEVICE` samples (`15` `FRESH` + `15` `AGING`) to `data/coffeenose-fresh-aging-20261217.csv` in canonical 18-column CSV v1 format (`SIMULATED` excluded).
+- Files: `firmware-coffeenose/firmware_serial_only/firmware_serial_only.ino`, `data/coffeenose-fresh-aging-20261217.csv`, `docs/progress.md`.
+- Commands/checks: Live `bridge/bridge.py --serial COM13` ingestion into local FastAPI backend (`:8000`) and SQLite (`coffeenose.db`); programmatic CSV & DB validation (`6,649` `DEVICE` rows: `3,386` `FRESH` across `FRESH-U1-20261217-01..15` + `3,263` `AGING` across `AGING-U1-20261217-01..15`, `18` canonical columns, `6,649` unique `message_id`, UTC `Z` timestamps, `0` `null`, `0` negative, `0` `SIMULATED`); `git diff --cached --check`.
+- Results: All 30 samples (`FRESH` 15, `AGING` 15) recorded positive sensor responses across `SAMPLING` relative to the last 10 s of `BASELINE` without `4.096 V` clipping on `s2` (observed up to `4.163 V` in `IDLE` and `4.098 V` in `SAMPLING` without saturation).
+- Physical hardware tested? Yes — supervised USB-serial capture on `U1` (`COM13`) with pump active via `GPIO10` relay (`K1`). No ppm calibration or concentration claim.
+- Limitations/blockers: `STALE` class samples have not yet been captured under this updated protocol; target MQTT → Node-RED → InfluxDB → Grafana LAN path remains unexercised with physical `U1`.
+- Next step: Capture `15` `STALE` samples (`STALE-U1-20261217-01..15`) using the same protocol, then run ML feature extraction (`--v-max 4.95`), PCA visualization, and SVM training.
+
 ## Update template
 ### YYYY-MM-DD — Milestone
 - Changes:

@@ -4,7 +4,7 @@
 // Cara kerja:
 //   - Alat menyala dalam fase IDLE (pompa mati, menunggu).
 //   - Tekan tombol BOOT (di ESP32) sekali: siklus dimulai.
-//       BASELINE 60 s (pompa mati) -> SAMPLING 60 s (pompa nyala) -> RECOVERY 90 s (pompa nyala)
+//       BASELINE 60 s (pompa nyala, udara bersih) -> SAMPLING 60 s (pompa nyala) -> RECOVERY 90 s (pompa nyala)
 //   - Selesai RECOVERY, alat kembali ke IDLE dan menunggu tombol lagi. cycle_no naik satu.
 //   - Tekan tombol saat siklus berjalan: siklus DIBATALKAN, pompa mati, kembali ke IDLE.
 //     cycle_no naik satu (siklus yang dibatalkan tandai "Ulang" di lembar catatan).
@@ -50,7 +50,7 @@ unsigned long waktuTombol = 0;
 
 void tryInitAds() {
   Wire.setClock(10000);
-  if (!ads1_ok && ads1.begin(0x48)) { ads1_ok = true; ads1.setGain(GAIN_ONE); Wire.setClock(10000); }
+  if (!ads1_ok && ads1.begin(0x48)) { ads1_ok = true; ads1.setGain(GAIN_TWOTHIRDS); Wire.setClock(10000); } // ±6.144V agar s2 (MQ-3, RL=200k) tidak mentok 4.096V
   if (!ads2_ok && ads2.begin(0x49)) { ads2_ok = true; ads2.setGain(GAIN_ONE); Wire.setClock(10000); }
 }
 
@@ -61,7 +61,7 @@ void setPompa(bool nyala) {
 void pindahFase(Fase f) {
   fase = f;
   mulaiFase = millis();
-  setPompa(f == F_SAMPLING || f == F_RECOVERY);
+  setPompa(f != F_IDLE);
 }
 
 void ujiRelay() {
