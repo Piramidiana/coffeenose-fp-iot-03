@@ -1,0 +1,4 @@
+,pred_FRESH,pred_AGING,pred_STALE
+true_FRESH,9,3,3
+true_AGING,1,14,0
+true_STALE,4,1,9

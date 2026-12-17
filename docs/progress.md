@@ -267,6 +267,15 @@ See `hardware-specification.md` and `pinout-and-wiring.md`. Do not mark these re
 - Limitations/blockers: `STALE` class samples have not yet been captured under this updated protocol; target MQTT → Node-RED → InfluxDB → Grafana LAN path remains unexercised with physical `U1`.
 - Next step: Capture `15` `STALE` samples (`STALE-U1-20261217-01..15`) using the same protocol, then run ML feature extraction (`--v-max 4.95`), PCA visualization, and SVM training.
 
+### 2026-12-17 — Hasil awal ML (PCA + SVM), data DEVICE 3 kelas
+- Data: 44 siklus lolos QC (15 FRESH, 15 AGING, 14 STALE), semua DEVICE, satu siklus per sample_id.
+- QC (`qc_cycles.py`): STALE-01 siklus 1 dan STALE-12 dibuang (celah waktu, nilai nol, lonjakan sensor setelah jatuh tegangan).
+- Model: StandardScaler -> PCA -> SVC RBF (class_weight balanced), nested CV 5 fold per sample_id.
+- Hasil: 18 fitur respons = 0,727; kontrol baseline V0 saja (6 fitur) = 0,750.
+- Kesimpulan: pipeline berjalan end-to-end dengan data nyata, tetapi fitur respons belum terbukti menambah informasi di atas baseline. Belum ada klaim akurasi kesegaran.
+- Batasan: kelas diambil di sesi berbeda (FRESH/AGING dini hari, STALE siang); V0 sensor naik di ±20 menit pertama (warm-up); tiap kelas satu siklus per sampel; asal kantong kopi belum dibedakan; ada gangguan catu daya (tegangan jatuh) di awal sesi STALE.
+- Langkah lanjut: ukur ulang FRESH/AGING/STALE dalam satu sesi setelah sensor stabil, perbaiki catu daya/pompa, tambah kantong per kelas.
+
 ## Update template
 ### YYYY-MM-DD — Milestone
 - Changes:
@@ -276,3 +285,4 @@ See `hardware-specification.md` and `pinout-and-wiring.md`. Do not mark these re
 - Physical hardware tested? Yes/No
 - Limitations/blockers:
 - Next step:
+

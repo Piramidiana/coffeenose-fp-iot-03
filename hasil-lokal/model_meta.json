@@ -1,0 +1,49 @@
+{
+  "model_name": "coffeenose-pca-svm",
+  "model_version": "0.1.0",
+  "data_origin": "DEVICE",
+  "trained_at_utc": "2026-12-17T06:20:29.493778+00:00",
+  "class_order": [
+    "FRESH",
+    "AGING",
+    "STALE"
+  ],
+  "feature_order": [
+    "s1_peak",
+    "s1_integral",
+    "s1_rsr0",
+    "s2_peak",
+    "s2_integral",
+    "s2_rsr0",
+    "s3_peak",
+    "s3_integral",
+    "s3_rsr0",
+    "s4_peak",
+    "s4_integral",
+    "s4_rsr0",
+    "s5_peak",
+    "s5_integral",
+    "s5_rsr0",
+    "s6_peak",
+    "s6_integral",
+    "s6_rsr0"
+  ],
+  "best_params": {
+    "pca__n_components": 3,
+    "svm__C": 1,
+    "svm__gamma": 0.01
+  },
+  "n_rows": 44,
+  "n_samples": 44,
+  "rows_per_class": {
+    "AGING": 15,
+    "FRESH": 15,
+    "STALE": 14
+  },
+  "evaluation": {
+    "method": "nested CV, StratifiedGroupKFold per sample_id",
+    "folds": 5,
+    "accuracy": 0.7273
+  },
+  "sklearn_note": "Muat dengan versi scikit-learn yang sama (lihat requirements)."
+}

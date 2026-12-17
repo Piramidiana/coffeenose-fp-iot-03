@@ -1,0 +1,37 @@
+{
+  "origin": "DEVICE",
+  "accuracy": 0.7272727272727273,
+  "report": {
+    "FRESH": {
+      "precision": 0.6428571428571429,
+      "recall": 0.6,
+      "f1-score": 0.6206896551724138,
+      "support": 15.0
+    },
+    "AGING": {
+      "precision": 0.7777777777777778,
+      "recall": 0.9333333333333333,
+      "f1-score": 0.8484848484848485,
+      "support": 15.0
+    },
+    "STALE": {
+      "precision": 0.75,
+      "recall": 0.6428571428571429,
+      "f1-score": 0.6923076923076923,
+      "support": 14.0
+    },
+    "accuracy": 0.7272727272727273,
+    "macro avg": {
+      "precision": 0.7235449735449736,
+      "recall": 0.7253968253968254,
+      "f1-score": 0.7204940653216516,
+      "support": 44.0
+    },
+    "weighted avg": {
+      "precision": 0.722943722943723,
+      "recall": 0.7272727272727273,
+      "f1-score": 0.7211346647083324,
+      "support": 44.0
+    }
+  }
+}
