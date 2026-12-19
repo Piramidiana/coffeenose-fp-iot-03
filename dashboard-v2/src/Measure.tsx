@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { startSampling } from "./api";
 import { computeCycleProgress, formatCountdown, PHASE_PLAN, type InactiveReason } from "./phases";
 import type { SampleEntry } from "./sampleLog";
 import { SENSOR_INFO, sensorTitle } from "./sensors";
@@ -34,6 +35,22 @@ export function Measure({
   const recent = useMemo(() => data.shownRows.slice(0, 60).reverse(), [data.shownRows]);
   const latest = data.latest;
   const inactiveText = progress.reason ? INACTIVE_TEXT[progress.reason] : null;
+  const [starting, setStarting] = useState(false);
+  const [startMessage, setStartMessage] = useState<string | null>(null);
+  const canStart = progress.reason === "idle" && latest?.data_origin === "DEVICE";
+
+  async function handleStartSampling() {
+    setStarting(true);
+    setStartMessage(null);
+    try {
+      await startSampling();
+      setStartMessage("Perintah terkirim ke alat. Menunggu fase Baseline.");
+    } catch (error) {
+      setStartMessage(error instanceof Error ? error.message : "Perintah sampling gagal dikirim.");
+    } finally {
+      setStarting(false);
+    }
+  }
 
   return (
     <>
@@ -46,6 +63,26 @@ export function Measure({
         <h2 className="display display-sm hero-title">
           {progress.active ? "Pengukuran sedang berlangsung" : inactiveText?.title}
         </h2>
+
+        <div className="sampling-control">
+          <button
+            className="btn btn-main"
+            type="button"
+            onClick={() => void handleStartSampling()}
+            disabled={!canStart || starting}
+          >
+            {starting ? "Mengirim perintah..." : "Mulai sampling"}
+          </button>
+          <span className="fine" role="status" aria-live="polite">
+            {startMessage ?? (canStart
+              ? "Alat siap menerima perintah sampling."
+              : latest?.data_origin !== "DEVICE"
+                ? "Perlu telemetri DEVICE terbaru dan USB bridge aktif."
+                : progress.active
+                  ? "Siklus sedang berjalan."
+                  : "Perintah hanya tersedia saat alat berada di fase IDLE.")}
+          </span>
+        </div>
 
         <div className="hero-grid">
           <div className="timer">
@@ -87,7 +124,7 @@ export function Measure({
           </ol>
         </div>
         <p className="fine">
-          Posisi tahap dihitung dari data alat. Memulai dan membatalkan pengukuran dilakukan dari alat, belum bisa dari dashboard.
+          Tahap siklus mengikuti telemetri alat. Tombol BOOT fisik tetap dapat digunakan untuk membatalkan siklus.
         </p>
       </section>
 

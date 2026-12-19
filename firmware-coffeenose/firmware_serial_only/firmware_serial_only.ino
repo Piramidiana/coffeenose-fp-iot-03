@@ -64,6 +64,36 @@ void pindahFase(Fase f) {
   setPompa(f != F_IDLE);
 }
 
+void mulaiSamplingDariDashboard() {
+  if (fase != F_IDLE) {
+    Serial.println("CONTROL_BUSY");
+    return;
+  }
+  if (!ads1_ok || !ads2_ok) {
+    Serial.println("CONTROL_ADC_UNAVAILABLE");
+    return;
+  }
+  pindahFase(F_BASELINE);
+  Serial.println("CONTROL_STARTED");
+}
+
+void prosesPerintahSerial() {
+  static char command[24];
+  static size_t length = 0;
+  while (Serial.available() > 0) {
+    const char incoming = static_cast<char>(Serial.read());
+    if (incoming == '\r') continue;
+    if (incoming == '\n') {
+      command[length] = '\0';
+      length = 0;
+      if (strcmp(command, "START") == 0) mulaiSamplingDariDashboard();
+      continue;
+    }
+    if (length + 1 < sizeof(command)) command[length++] = incoming;
+    else length = 0;
+  }
+}
+
 void ujiRelay() {
   for (int i = 0; i < 2; i++) {
     digitalWrite(RELAY_PIN, HIGH); delay(1500);
@@ -140,6 +170,7 @@ void aturFase() {
 
 void loop() {
   if (!ads1_ok || !ads2_ok) tryInitAds();
+  prosesPerintahSerial();
   aturFase();
 
   unsigned long sekarang = millis();

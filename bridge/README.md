@@ -10,10 +10,13 @@ Sketch ESP32 ada di folder `firmware-coffeenose/`:
 Siapkan sekali: `pip install pyserial paho-mqtt`
 
 ## Jalur USB (paling mudah)
-1. Upload `firmware-coffeenose/firmware_serial_only/firmware_serial_only.ino` ke ESP32-C3. Sensor butuh daya 5V dari J1.
-2. Tutup Serial Monitor Arduino.
-3. Backend jalan (port 8000), lalu: `python bridge.py --serial COM5` (ganti port).
-4. Buka dashboard v2. Data tampil dengan sumber DEVICE.
+1. Upload sketch `firmware-coffeenose/firmware_serial_only/firmware_serial_only.ino` yang mendukung perintah serial `START` ke ESP32-C3.
+2. Tutup Serial Monitor Arduino agar port serial dapat dipakai bridge.
+3. Jalankan backend di port 8000.
+4. Dari folder `bridge/`, jalankan `python bridge.py --serial COM5` (ganti `COM5` dengan port ESP32). Bridge mengirim telemetri ke FastAPI dan membuka API kontrol hanya pada `127.0.0.1:8765`.
+5. Jalankan dashboard v2 di `http://localhost:5173`, buka halaman **Pengukuran**, dan tekan **Mulai sampling** saat alat `DEVICE` berada pada fase `IDLE`.
+
+Tombol dashboard mengirim `START` lewat bridge USB serial. Firmware menjalankan siklus yang sama dengan tombol fisik: BASELINE, SAMPLING, RECOVERY. Tombol BOOT fisik tetap dapat membatalkan siklus. Perintah start ditolak jika bridge belum menerima fase `IDLE`, serial terputus, atau fase sedang berjalan. Gunakan jaringan lokal tepercaya; jangan ubah control host dari loopback tanpa menambahkan autentikasi dan pembatasan jaringan yang sesuai.
 
 ## Jalur MQTT
 1. Jalankan broker Mosquitto di laptop.

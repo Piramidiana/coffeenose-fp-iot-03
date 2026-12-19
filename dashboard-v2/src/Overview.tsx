@@ -11,8 +11,7 @@ import {
 } from "recharts";
 import { bucketMeasurements } from "./aggregate";
 import type { SampleEntry } from "./sampleLog";
-import { SENSOR_INFO, sensorTitle } from "./sensors";
-import { channelTrend } from "./trend";
+import { sensorTitle } from "./sensors";
 import { CHANNELS } from "./types";
 import {
   CHANNEL_COLORS_ON_DARK,
@@ -22,7 +21,6 @@ import {
   FreshnessGauge,
   PHASE_TEXT,
   useNow,
-  volts,
 } from "./ui";
 import type { ViewData } from "./viewTypes";
 
@@ -34,8 +32,6 @@ const RANGES = [
 ] as const;
 
 /** Skala batang = rentang ADS1115 pada gain 1 (±4,096 V). */
-const FULL_SCALE_V = 4.096;
-
 export function Overview({
   data,
   sampleLog,
@@ -64,8 +60,6 @@ export function Overview({
   );
   const hasChartValues = windowRows.some((row) => CHANNELS.some((channel) => row[channel] !== null));
 
-  const trends = CHANNELS.map((channel) => channelTrend(shownRows, channel, now));
-  const anyTrend = trends.some((trend) => trend !== null);
   const readable = latest ? CHANNELS.filter((channel) => latest[channel] !== null).length : 0;
   const perMinute = shownRows.filter((row) => now - Date.parse(row.timestamp_iso) <= 60_000).length;
   const latestMs = latest ? Date.parse(latest.timestamp_iso) : null;
@@ -77,15 +71,11 @@ export function Overview({
       : "Data terakhir sudah lama.";
 
   return (
-    <>
-      <section className="hero2" aria-label="Ringkasan">
+    <div className="overview-layout">
+      <section className="hero2 overview-hero" aria-label="Ringkasan">
         <div className="hero2-text">
           <p className="kicker">{latest ? PHASE_TEXT[latest.phase] : "Belum ada pengukuran"}</p>
           <h2 className="display">{headline}</h2>
-          <p className="lead">
-            Letakkan sampel kopi di ruang sensor, lalu jalankan pengukuran dari alat untuk mengetahui tingkat
-            kesegarannya.
-          </p>
           <FreshnessGauge value={null} />
           <p className="fine on-dark">
             Model prediksi (PCA + SVM) belum terhubung, jadi indeks belum bisa dihitung. Angka tidak akan diisi sebelum
@@ -122,44 +112,7 @@ export function Overview({
         </div>
       </section>
 
-      <section className="card card-cream" aria-label="Pembacaan sensor gas">
-        <div className="card-head">
-          <h2 className="title">Pembacaan Sensor Gas</h2>
-          <span className="sub">
-            Tegangan mentah tiap sensor (Volt). Panjang batang mengikuti skala 0–{FULL_SCALE_V.toString().replace(".", ",")} V.
-          </span>
-        </div>
-        <ol className="sensor-list">
-          {CHANNELS.map((channel, index) => {
-            const value = latest ? latest[channel] : null;
-            const percent = value === null ? 0 : Math.max(0, Math.min(100, (value / FULL_SCALE_V) * 100));
-            const trend = trends[index];
-            return (
-              <li key={channel} className="sensor-row">
-                <span className="sensor-no">{String(index + 1).padStart(2, "0")}</span>
-                <span className="sensor-name">
-                  <strong>{sensorTitle(channel)}</strong>
-                  <small>
-                    {SENSOR_INFO[channel].gas}
-                    {trend ? ` · tegangan ${trend}` : ""}
-                  </small>
-                </span>
-                <span className="meter" aria-hidden="true">
-                  <span style={{ width: `${percent}%` }} />
-                </span>
-                <span className="sensor-value">{value !== null ? `${volts(value)} V` : "—"}</span>
-              </li>
-            );
-          })}
-        </ol>
-        <p className="fine">
-          {anyTrend
-            ? "Tren dibandingkan dengan 1 menit sebelumnya."
-            : "Data belum cukup untuk menilai tren pembacaan."}
-        </p>
-      </section>
-
-      <section className="card card-dark" aria-label="Grafik sensor">
+      <section className="card card-dark overview-chart" aria-label="Grafik sensor">
         <div className="card-head">
           <h2 className="title">Grafik Pembacaan Real-time</h2>
           <div className="segmented" role="group" aria-label="Rentang waktu grafik">
@@ -211,7 +164,7 @@ export function Overview({
         )}
       </section>
 
-      <div className="two-col">
+      <div className="two-col overview-bottom">
         <section className="card card-cream" aria-label="Status alat">
           <div className="card-head">
             <h2 className="title">Status Alat</h2>
@@ -263,6 +216,6 @@ export function Overview({
           )}
         </section>
       </div>
-    </>
+    </div>
   );
 }

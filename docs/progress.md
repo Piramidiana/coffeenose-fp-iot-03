@@ -286,3 +286,12 @@ See `hardware-specification.md` and `pinout-and-wiring.md`. Do not mark these re
 - Limitations/blockers:
 - Next step:
 
+### 2026-12-19 — Dashboard-triggered sampling over USB serial
+- Changes: Added a loopback-only control API to the serial bridge; dashboard can send `START` while the latest DEVICE phase is IDLE. The serial-only ESP32 sketch accepts `START` and enters the existing BASELINE → SAMPLING → RECOVERY state machine. Existing BOOT-button cancellation and pump behavior were not changed.
+- Files: `bridge/bridge.py`, `firmware-coffeenose/firmware_serial_only/firmware_serial_only.ino`, `dashboard-v2/src/api.ts`, `dashboard-v2/src/Measure.tsx`, `dashboard-v2/src/styles.css`, `bridge/README.md`, `dashboard-v2/README.md`.
+- Commands/checks: `python -m py_compile bridge/bridge.py` (passed); `npm run build` in `dashboard-v2/` (passed; Vite reported the existing large JavaScript chunk warning); `git diff --check` (passed). Firmware upload and hardware operation were not performed.
+- Results: Source integration only; dashboard → loopback control API → USB serial → firmware command path is implemented. Bridge waits for firmware acknowledgement before reporting start success.
+- Physical hardware tested? No.
+- Limitations/blockers: Requires the updated serial-only sketch flashed to ESP32, USB bridge running on the same computer as the dashboard, latest DEVICE telemetry at IDLE, and user-supervised operation. The firmware's configured `SAMPLE_ID` and `LABEL` continue to identify the run. MQTT firmware is not part of this USB control path.
+- Next step: Build/upload the updated serial sketch and verify one supervised start using the dashboard while confirming phase telemetry in FastAPI/SQLite.
+

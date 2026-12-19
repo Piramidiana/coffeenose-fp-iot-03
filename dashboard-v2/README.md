@@ -4,6 +4,8 @@ Dashboard untuk alat CoffeeNose kami, dibuat dengan React, TypeScript, Vite, dan
 
 Dashboard membaca data dari backend FastAPI lewat `/api/v1/measurements`. Alamat backend diatur di `VITE_API_BASE_URL` (default `http://127.0.0.1:8000`). Dashboard tidak membaca MQTT atau database secara langsung.
 
+Pada jalur USB, tombol **Mulai sampling** di halaman Pengukuran mengirim perintah ke control API milik `bridge/bridge.py` di `http://127.0.0.1:8765`. Karena itu ESP32 harus memakai sketch serial yang mendukung `START`, USB bridge harus berjalan, dan alat harus melaporkan fase `IDLE` dengan origin `DEVICE`. Bridge, backend, dan dashboard berjalan di komputer yang sama.
+
 ## Cara menjalankan
 
 Backend harus sudah jalan. Lalu, dari folder `dashboard-v2/`:
@@ -35,7 +37,7 @@ Backend harus sudah jalan. Lalu, dari folder `dashboard-v2/`:
 - Disimpan hanya di browser ini (localStorage), tidak dikirim ke backend. Kalau data browser dihapus atau pindah komputer, log hilang. Unduh CSV-nya untuk cadangan.
 
 **Lainnya**
-- Memulai dan membatalkan pengukuran dilakukan dari alat, bukan dari dashboard. Tahap siklus dihitung dari data yang dikirim alat.
+- Memulai sampling dapat dilakukan dari dashboard melalui USB serial bridge saat alat `DEVICE` siap pada fase `IDLE`. Tombol BOOT fisik tetap dapat membatalkan siklus. Tahap siklus dihitung dari data yang dikirim alat.
 - Gauge kesegaran sengaja **kosong** sampai model PCA + SVM terhubung.
 - Tidak ada data yang dikarang. Nilai yang kosong tampil sebagai "—", dan data simulator diberi label SIMULATED.
 - Rata-rata, minimum, maksimum, dan tren hanya untuk tampilan. Data mentah tidak diubah.

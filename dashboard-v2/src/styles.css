@@ -193,6 +193,8 @@ td.num { font-variant-numeric: tabular-nums; }
 .hero { color: var(--ink); }
 .hero .display { color: var(--ink); }
 .hero-title { margin: 6px 0 18px; }
+.sampling-control { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 0 0 14px; }
+.sampling-control .fine { margin: 0; }
 .hero-grid { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: stretch; }
 .timer { background: var(--bg); color: var(--cream); border-radius: 18px; padding: 20px; display: grid; gap: 6px; align-content: center; }
 .timer .sub { color: var(--on-dark-muted); }
@@ -250,4 +252,80 @@ td.num { font-variant-numeric: tabular-nums; }
   .sensor-row .meter { grid-column: 2 / 4; grid-row: 2; }
   .live-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .card-head .sub { text-align: left; }
+}
+
+/* Compact overview uses the same card, color, and type scale as other tabs. */
+@media (min-width: 1100px) and (min-height: 760px) {
+  .page:has(.overview-layout) {
+    height: 100dvh;
+    padding-top: 16px;
+    padding-bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  .overview-layout {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(300px, 1.2fr) minmax(190px, .75fr);
+    grid-template-areas:
+      "hero chart"
+      "status sample";
+    gap: 14px;
+  }
+
+  .overview-hero {
+    grid-area: hero;
+    grid-template-columns: minmax(0, 1.2fr) minmax(180px, .8fr);
+    gap: 18px;
+    align-items: center;
+    padding: 14px;
+    border: 1px solid var(--line-dark);
+    border-radius: 22px;
+    background: var(--bg-2);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .overview-hero .display { font-size: clamp(28px, 2.4vw, 36px); }
+  .overview-hero .gauge { margin-top: 12px; }
+  .overview-hero .fine.on-dark { margin-top: 6px; font-size: 12px; }
+  .overview-hero .hero2-actions { margin-top: 10px; }
+  .overview-hero .btn-cream, .overview-hero .btn-outline { padding: 8px 14px; }
+  .overview-hero .visual {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: 280px;
+    max-height: calc(100% - 12px);
+    align-self: stretch;
+    border-radius: 18px;
+    padding: 34px 12px 72px;
+    overflow: hidden;
+  }
+  .overview-hero .visual .pill-cream { top: 10px; left: 10px; max-width: calc(50% - 14px); white-space: normal; text-align: center; }
+  .overview-hero .visual .pill-right { left: auto; right: 10px; }
+  .overview-hero .cup { width: min(128px, 44%); max-height: 100%; }
+  .overview-hero .visual-stats { left: 10px; right: 10px; bottom: 10px; padding: 8px 10px; gap: 6px; }
+  .overview-hero .visual-stats dt { font-size: 11px; }
+  .overview-hero .visual-stats dd { font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; }
+
+  .overview-chart, .overview-bottom > section {
+    min-height: 0;
+    padding: 16px;
+    overflow: auto;
+  }
+
+  .overview-chart { grid-area: chart; display: flex; flex-direction: column; }
+  .overview-chart .chart { flex: 1; min-height: 0; height: auto; }
+
+  .overview-bottom { display: contents; }
+  .overview-bottom > section:first-child { grid-area: status; }
+  .overview-bottom > section:last-child { grid-area: sample; }
+  .overview-bottom .card-head { margin-bottom: 8px; }
+  .overview-bottom .info div { padding: 5px 0; }
+  .overview-bottom .recent li { padding: 6px 0; }
 }

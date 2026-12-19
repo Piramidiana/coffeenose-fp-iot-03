@@ -3,6 +3,25 @@ import type { Measurement } from "./types";
 const apiBaseUrl = (
   import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
+const controlBridgeUrl = (
+  import.meta.env.VITE_CONTROL_BRIDGE_URL ?? "http://127.0.0.1:8765"
+).replace(/\/$/, "");
+
+export async function startSampling(): Promise<void> {
+  const response = await fetch(`${controlBridgeUrl}/api/v1/sampling/start`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail =
+      payload && typeof payload === "object" && "detail" in payload && typeof payload.detail === "string"
+        ? payload.detail
+        : `Control bridge error (${response.status})`;
+    throw new Error(detail);
+  }
+}
 
 export const WINDOW_MS = 60 * 60 * 1000;
 const PAGE_SIZE = 500;

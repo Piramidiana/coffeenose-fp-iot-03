@@ -14,9 +14,11 @@ Contoh:
 from __future__ import annotations
 
 import argparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
@@ -32,6 +34,7 @@ class Bridge:
         self.sample_id, self.label, self.cycle_no = sample_id, label, cycle_no
         self.counter = 0
         self.sent = 0
+        self.control = None
 
     def build(self, raw: dict):
         phase = str(raw.get("phase", "IDLE")).upper()
@@ -67,6 +70,8 @@ class Bridge:
             return  # bukan JSON (log biasa), abaikan
         try:
             raw = json.loads(line[start : end + 1])
+            if self.control is not None:
+                self.control.record_phase(raw.get("phase"))
             payload = self.build(raw)
         except (ValueError, TypeError) as exc:
             print(f"[lewati] {exc}: {line.strip()[:80]}")
@@ -91,20 +96,153 @@ class Bridge:
             print(f"[backend tidak terjangkau] {exc.reason} (cek backend jalan di {self.url})")
 
 
-def run_serial(bridge, port, baud):
+class SerialControl:
+    def __init__(self):
+        self.serial = None
+        self.phase = None
+        self.lock = threading.Lock()
+        self.ack_event = threading.Event()
+        self.command_ack = None
+
+    def attach(self, serial_port):
+        with self.lock:
+            self.serial = serial_port
+            self.phase = None
+
+    def detach(self, serial_port):
+        with self.lock:
+            if self.serial is serial_port:
+                self.serial = None
+                self.phase = None
+
+    def record_phase(self, phase):
+        if isinstance(phase, str) and phase in PHASES:
+            with self.lock:
+                if self.phase != "START_PENDING":
+                    self.phase = phase
+
+    def record_command_ack(self, acknowledgement):
+        with self.lock:
+            self.command_ack = acknowledgement
+            if acknowledgement == "CONTROL_STARTED":
+                self.phase = "BASELINE"
+            elif acknowledgement == "CONTROL_ADC_UNAVAILABLE":
+                self.phase = "IDLE"
+            else:
+                self.phase = None
+            self.ack_event.set()
+
+    def start(self):
+        with self.lock:
+            if self.phase is None:
+                return 503, {"detail": "Belum menerima status fase dari ESP32."}
+            if self.phase != "IDLE":
+                return 409, {"detail": f"Siklus tidak bisa dimulai saat fase {self.phase}."}
+            if self.serial is None or not self.serial.is_open:
+                return 503, {"detail": "ESP32 belum terhubung melalui serial bridge."}
+            self.ack_event.clear()
+            self.command_ack = None
+            self.phase = "START_PENDING"
+            try:
+                self.serial.write(b"START\n")
+                self.serial.flush()
+            except Exception:
+                self.phase = "IDLE"
+                return 503, {"detail": "Perintah gagal dikirim ke ESP32."}
+        if not self.ack_event.wait(timeout=2):
+            with self.lock:
+                if self.phase == "START_PENDING":
+                    self.phase = None
+            return 504, {"detail": "ESP32 tidak mengonfirmasi perintah START."}
+        with self.lock:
+            acknowledgement = self.command_ack
+        if acknowledgement == "CONTROL_STARTED":
+            return 202, {"status": "started", "message": "ESP32 memulai fase BASELINE."}
+        if acknowledgement == "CONTROL_ADC_UNAVAILABLE":
+            return 409, {"detail": "ESP32 belum mendeteksi kedua ADS1115; sampling tidak dimulai."}
+        return 409, {"detail": "ESP32 sedang menjalankan siklus sampling."}
+
+
+def run_control_server(control, host, port):
+    allowed_origins = {"http://localhost:5173", "http://127.0.0.1:5173"}
+
+    class Handler(BaseHTTPRequestHandler):
+        def _json(self, code, payload):
+            body = json.dumps(payload).encode("utf-8")
+            self.send_response(code)
+            origin = self.headers.get("Origin", "")
+            if origin in allowed_origins:
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_OPTIONS(self):
+            origin = self.headers.get("Origin", "")
+            if origin not in allowed_origins:
+                self._json(403, {"detail": "Origin tidak diizinkan."})
+                return
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Vary", "Origin")
+            self.end_headers()
+
+        def do_POST(self):
+            if self.path != "/api/v1/sampling/start":
+                self._json(404, {"detail": "Endpoint tidak ditemukan."})
+                return
+            origin = self.headers.get("Origin", "")
+            if origin not in allowed_origins:
+                self._json(403, {"detail": "Origin tidak diizinkan."})
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            if length > 1024:
+                self._json(413, {"detail": "Request terlalu besar."})
+                return
+            if length:
+                self.rfile.read(length)
+            code, payload = control.start()
+            self._json(code, payload)
+
+        def log_message(self, fmt, *args):
+            print("[control] " + (fmt % args))
+
+    server = ThreadingHTTPServer((host, port), Handler)
+    server.daemon_threads = True
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    print(f"Control API aktif di http://{host}:{port} (loopback saja).")
+    return server
+
+
+def run_serial(bridge, port, baud, control_port):
     import serial  # pip install pyserial
 
+    bridge.control = SerialControl()
+    run_control_server(bridge.control, "127.0.0.1", control_port)
     while True:
         try:
             with serial.Serial(port, baud, timeout=2) as ser:
+                bridge.control.attach(ser)
                 print(f"Terhubung ke {port}. Menunggu data... (Ctrl+C untuk berhenti)")
                 while True:
                     line = ser.readline().decode("utf-8", errors="replace")
                     if line:
-                        bridge.handle_line(line)
+                        if line.strip().startswith("CONTROL_") and bridge.control is not None:
+                            bridge.control.record_command_ack(line.strip())
+                            print(f"[control] ESP32: {line.strip()}")
+                        else:
+                            bridge.handle_line(line)
         except serial.SerialException as exc:
             print(f"Serial terputus: {exc}. Coba lagi 3 detik... (tutup Serial Monitor Arduino!)")
             time.sleep(3)
+        finally:
+            if "ser" in locals():
+                bridge.control.detach(ser)
 
 
 def run_mqtt(bridge, host, port, topic):
@@ -127,6 +265,7 @@ def main():
     src.add_argument("--mqtt", metavar="HOST", help="alamat broker, contoh 127.0.0.1")
     src.add_argument("--stdin", action="store_true", help="baca baris JSON dari input (untuk uji)")
     ap.add_argument("--baud", type=int, default=115200)
+    ap.add_argument("--control-port", type=int, default=8765)
     ap.add_argument("--mqtt-port", type=int, default=1883)
     ap.add_argument("--topic", default="coffeenose/U1/data")
     ap.add_argument("--api", default="http://127.0.0.1:8000")
@@ -138,7 +277,7 @@ def main():
     bridge = Bridge(a.api, a.sample_id, a.label, a.cycle_no)
     try:
         if a.serial:
-            run_serial(bridge, a.serial, a.baud)
+            run_serial(bridge, a.serial, a.baud, a.control_port)
         elif a.mqtt:
             run_mqtt(bridge, a.mqtt, a.mqtt_port, a.topic)
         else:
