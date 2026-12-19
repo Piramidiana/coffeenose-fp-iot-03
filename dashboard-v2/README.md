@@ -4,7 +4,7 @@ Dashboard untuk alat CoffeeNose kami, dibuat dengan React, TypeScript, Vite, dan
 
 Dashboard membaca data dari backend FastAPI lewat `/api/v1/measurements`. Alamat backend diatur di `VITE_API_BASE_URL` (default `http://127.0.0.1:8000`). Dashboard tidak membaca MQTT atau database secara langsung.
 
-Pada jalur USB, tombol **Mulai sampling** di halaman Pengukuran mengirim perintah ke control API milik `bridge/bridge.py` di `http://127.0.0.1:8765`. Karena itu ESP32 harus memakai sketch serial yang mendukung `START`, USB bridge harus berjalan, dan alat harus melaporkan fase `IDLE` dengan origin `DEVICE`. Bridge, backend, dan dashboard berjalan di komputer yang sama.
+Pada jalur USB, tombol **Mulai sampling** di halaman Pengukuran mengirim perintah beserta **Tipe kopi (`label`)** dan **ID sampel (`sample_id`)** ke control API milik `bridge/bridge.py` di `http://127.0.0.1:8765`. Karena itu ESP32 harus memakai sketch serial yang mendukung `START`, USB bridge harus berjalan, dan alat harus melaporkan fase `IDLE` dengan origin `DEVICE`. Bridge, backend, dan dashboard berjalan di komputer yang sama.
 
 ## Cara menjalankan
 

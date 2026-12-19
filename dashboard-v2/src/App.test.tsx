@@ -157,6 +157,35 @@ describe("Pengukuran", () => {
     expect(screen.getByLabelText("Sisa waktu tahap ini")).toHaveTextContent("--:--");
   });
 
+  it("sends selected coffee type, run number, and sample_id when starting sampling", async () => {
+    const fetchMock = vi.fn().mockImplementation(async (input: string) => {
+      if (input.includes("/api/v1/sampling/start")) {
+        return { ok: true, status: 202, json: async () => ({ status: "started" }) };
+      }
+      return { ok: true, json: async () => [measurement({ phase: "IDLE" })] };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    await screen.findByText("Alat sedang mengirim data.");
+    openTab("Pengukuran");
+
+    fireEvent.change(screen.getByLabelText("Tipe kopi"), { target: { value: "AGING" } });
+    fireEvent.change(screen.getByLabelText("Percobaan ke"), { target: { value: "3" } });
+    const idInput = screen.getByLabelText("ID sampel dikirim") as HTMLInputElement;
+    expect(idInput.value).toMatch(/^AGING-U1-\d{8}-03$/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Mulai sampling" }));
+    expect(await screen.findByText(new RegExp(`Perintah terkirim \\(${idInput.value} · AGING\\)`))).toBeInTheDocument();
+
+    const startCall = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/v1/sampling/start"));
+    expect(startCall).toBeDefined();
+    expect(JSON.parse(String((startCall?.[1] as RequestInit).body))).toEqual({
+      sample_id: idInput.value,
+      label: "AGING",
+    });
+  });
+
   it("saves the sample details to the log and lists them in Riwayat", async () => {
     stubRows([measurement()]);
     render(<App />);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchLastHour } from "./api";
+import { fetchLastHour, startSampling } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -31,5 +31,34 @@ describe("fetchLastHour", () => {
   it("throws on a backend error", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
     await expect(fetchLastHour(undefined, NOW)).rejects.toThrow("Backend API error (503)");
+  });
+});
+
+describe("startSampling", () => {
+  it("posts sample_id and label to the local control bridge", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 202, json: async () => ({ status: "started" }) });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await startSampling({ sample_id: " AGING-U1-20261219-02 ", label: "AGING" });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:8765/api/v1/sampling/start",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ sample_id: "AGING-U1-20261219-02", label: "AGING" }),
+      }),
+    );
+  });
+
+  it("surfaces bridge error details", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: async () => ({ detail: "label tidak valid" }),
+      }),
+    );
+    await expect(startSampling({ sample_id: "BAD", label: "FRESH" })).rejects.toThrow("label tidak valid");
   });
 });

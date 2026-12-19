@@ -14,9 +14,9 @@ Siapkan sekali: `pip install pyserial paho-mqtt`
 2. Tutup Serial Monitor Arduino agar port serial dapat dipakai bridge.
 3. Jalankan backend di port 8000.
 4. Dari folder `bridge/`, jalankan `python bridge.py --serial COM5` (ganti `COM5` dengan port ESP32). Bridge mengirim telemetri ke FastAPI dan membuka API kontrol hanya pada `127.0.0.1:8765`.
-5. Jalankan dashboard v2 di `http://localhost:5173`, buka halaman **Pengukuran**, dan tekan **Mulai sampling** saat alat `DEVICE` berada pada fase `IDLE`.
+5. Jalankan dashboard v2 di `http://localhost:5173`, buka halaman **Pengukuran**, pilih **Tipe kopi**, **Percobaan ke**, dan periksa **ID sampel dikirim**, lalu tekan **Mulai sampling** saat alat `DEVICE` berada pada fase `IDLE`.
 
-Tombol dashboard mengirim `START` lewat bridge USB serial. Firmware menjalankan siklus yang sama dengan tombol fisik: BASELINE, SAMPLING, RECOVERY. Tombol BOOT fisik tetap dapat membatalkan siklus. Perintah start ditolak jika bridge belum menerima fase `IDLE`, serial terputus, atau fase sedang berjalan. Gunakan jaringan lokal tepercaya; jangan ubah control host dari loopback tanpa menambahkan autentikasi dan pembatasan jaringan yang sesuai.
+Tombol dashboard mengirim `START` bersama `sample_id` dan `label` lewat bridge USB serial. Setelah ESP32 mengonfirmasi `CONTROL_STARTED`, `bridge.py` langsung menerapkan `sample_id` dan `label` tersebut ke telemetri yang dikirim ke backend (tanpa perlu restart bridge di terminal). Firmware menjalankan siklus yang sama dengan tombol fisik: BASELINE, SAMPLING, RECOVERY. Tombol BOOT fisik tetap dapat membatalkan siklus. Perintah start ditolak jika bridge belum menerima fase `IDLE`, serial terputus, atau fase sedang berjalan. Gunakan jaringan lokal tepercaya; jangan ubah control host dari loopback tanpa menambahkan autentikasi dan pembatasan jaringan yang sesuai.
 
 ## Jalur MQTT
 1. Jalankan broker Mosquitto di laptop.

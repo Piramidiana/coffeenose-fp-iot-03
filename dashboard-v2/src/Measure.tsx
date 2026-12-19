@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from "react";
-import { startSampling } from "./api";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { startSampling, type SampleLabel } from "./api";
 import { computeCycleProgress, formatCountdown, PHASE_PLAN, type InactiveReason } from "./phases";
 import type { SampleEntry } from "./sampleLog";
 import { SENSOR_INFO, sensorTitle } from "./sensors";
@@ -15,6 +15,66 @@ const CHECKLIST = [
 ];
 
 const TOTAL_CYCLE_SECONDS = PHASE_PLAN.reduce((total, step) => total + step.seconds, 0);
+
+const SAMPLE_LABELS: readonly SampleLabel[] = ["FRESH", "AGING", "STALE"];
+const DRAFT_KEY = "coffeenose.samplingDraft";
+
+interface SamplingDraft {
+  label: SampleLabel;
+  runByLabel: Record<SampleLabel, number>;
+}
+
+const DEFAULT_DRAFT: SamplingDraft = {
+  label: "FRESH",
+  runByLabel: { FRESH: 1, AGING: 1, STALE: 1 },
+};
+
+function loadDraft(): SamplingDraft {
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    if (!raw) return DEFAULT_DRAFT;
+    const parsed = JSON.parse(raw) as Partial<SamplingDraft>;
+    const label = SAMPLE_LABELS.includes(parsed.label as SampleLabel) ? (parsed.label as SampleLabel) : "FRESH";
+    const runs = parsed.runByLabel ?? ({} as Partial<Record<SampleLabel, number>>);
+    return {
+      label,
+      runByLabel: {
+        FRESH: clampRun(runs.FRESH),
+        AGING: clampRun(runs.AGING),
+        STALE: clampRun(runs.STALE),
+      },
+    };
+  } catch {
+    return DEFAULT_DRAFT;
+  }
+}
+
+function saveDraft(draft: SamplingDraft): void {
+  try {
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Abaikan jika storage penuh atau diblokir.
+  }
+}
+
+function clampRun(value: unknown): number {
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) return 1;
+  return Math.max(1, Math.min(999, Math.trunc(num)));
+}
+
+function localDateStamp(ms: number): string {
+  const d = new Date(ms);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}${m}${day}`;
+}
+
+function buildSampleId(label: SampleLabel, unitId: string, dateStamp: string, runNo: number): string {
+  const safeUnit = unitId.trim() || "U1";
+  return `${label}-${safeUnit}-${dateStamp}-${String(runNo).padStart(2, "0")}`;
+}
 
 const INACTIVE_TEXT: Record<InactiveReason, { title: string; detail: string }> = {
   "no-data": { title: "Belum ada pengukuran", detail: "Jalankan alat atau simulator supaya data masuk." },
@@ -35,16 +95,44 @@ export function Measure({
   const recent = useMemo(() => data.shownRows.slice(0, 60).reverse(), [data.shownRows]);
   const latest = data.latest;
   const inactiveText = progress.reason ? INACTIVE_TEXT[progress.reason] : null;
+  const [draft, setDraft] = useState<SamplingDraft>(loadDraft);
+  const [customSampleId, setCustomSampleId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [startMessage, setStartMessage] = useState<string | null>(null);
   const canStart = progress.reason === "idle" && latest?.data_origin === "DEVICE";
+  const unitId = latest?.unit_id || "U1";
+  const runNo = draft.runByLabel[draft.label];
+  const sampleId = customSampleId ?? buildSampleId(draft.label, unitId, localDateStamp(now), runNo);
+
+  useEffect(() => {
+    saveDraft(draft);
+  }, [draft]);
+
+  function selectLabel(nextLabel: SampleLabel) {
+    setDraft((current) => ({ ...current, label: nextLabel }));
+    setCustomSampleId(null);
+  }
+
+  function changeRunNo(nextValue: string) {
+    const parsed = clampRun(nextValue);
+    setDraft((current) => ({
+      ...current,
+      runByLabel: { ...current.runByLabel, [current.label]: parsed },
+    }));
+    setCustomSampleId(null);
+  }
 
   async function handleStartSampling() {
+    const trimmedId = sampleId.trim();
+    if (!trimmedId) {
+      setStartMessage("Isi ID sampel dulu sebelum memulai.");
+      return;
+    }
     setStarting(true);
     setStartMessage(null);
     try {
-      await startSampling();
-      setStartMessage("Perintah terkirim ke alat. Menunggu fase Baseline.");
+      await startSampling({ sample_id: trimmedId, label: draft.label });
+      setStartMessage(`Perintah terkirim (${trimmedId} · ${draft.label}). Menunggu fase Baseline.`);
     } catch (error) {
       setStartMessage(error instanceof Error ? error.message : "Perintah sampling gagal dikirim.");
     } finally {
@@ -65,23 +153,60 @@ export function Measure({
         </h2>
 
         <div className="sampling-control">
-          <button
-            className="btn btn-main"
-            type="button"
-            onClick={() => void handleStartSampling()}
-            disabled={!canStart || starting}
-          >
-            {starting ? "Mengirim perintah..." : "Mulai sampling"}
-          </button>
-          <span className="fine" role="status" aria-live="polite">
-            {startMessage ?? (canStart
-              ? "Alat siap menerima perintah sampling."
-              : latest?.data_origin !== "DEVICE"
-                ? "Perlu telemetri DEVICE terbaru dan USB bridge aktif."
-                : progress.active
-                  ? "Siklus sedang berjalan."
-                  : "Perintah hanya tersedia saat alat berada di fase IDLE.")}
-          </span>
+          <div className="sampling-fields">
+            <label className="sampling-field">
+              <span>Tipe kopi</span>
+              <select
+                value={draft.label}
+                onChange={(event) => selectLabel(event.target.value as SampleLabel)}
+                disabled={!canStart || starting}
+              >
+                <option value="FRESH">FRESH</option>
+                <option value="AGING">AGING</option>
+                <option value="STALE">STALE</option>
+              </select>
+            </label>
+            <label className="sampling-field sampling-field-run">
+              <span>Percobaan ke</span>
+              <input
+                type="number"
+                min={1}
+                max={999}
+                value={runNo}
+                onChange={(event) => changeRunNo(event.target.value)}
+                disabled={!canStart || starting}
+              />
+            </label>
+            <label className="sampling-field sampling-field-id">
+              <span>ID sampel dikirim</span>
+              <input
+                type="text"
+                maxLength={128}
+                value={sampleId}
+                onChange={(event) => setCustomSampleId(event.target.value)}
+                disabled={!canStart || starting}
+              />
+            </label>
+          </div>
+          <div className="sampling-actions">
+            <button
+              className="btn btn-main"
+              type="button"
+              onClick={() => void handleStartSampling()}
+              disabled={!canStart || starting || !sampleId.trim()}
+            >
+              {starting ? "Mengirim perintah..." : "Mulai sampling"}
+            </button>
+            <span className="fine" role="status" aria-live="polite">
+              {startMessage ?? (canStart
+                ? "Alat siap menerima perintah sampling."
+                : latest?.data_origin !== "DEVICE"
+                  ? "Perlu telemetri DEVICE terbaru dan USB bridge aktif."
+                  : progress.active
+                    ? "Siklus sedang berjalan."
+                    : "Perintah hanya tersedia saat alat berada di fase IDLE.")}
+            </span>
+          </div>
         </div>
 
         <div className="hero-grid">

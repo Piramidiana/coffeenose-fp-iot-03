@@ -25,16 +25,59 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 PHASES = {"IDLE", "BASELINE", "SAMPLING", "RECOVERY", "ERROR"}
+LABELS = {"FRESH", "AGING", "STALE"}
 CHANNELS = ("s1", "s2", "s3", "s4", "s5", "s6")
+MAX_SAMPLE_ID_LEN = 128
+
+
+def parse_start_payload(raw_body: bytes) -> tuple[str | None, str | None]:
+    if not raw_body or not raw_body.strip():
+        return None, None
+    try:
+        data = json.loads(raw_body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Body JSON tidak valid.") from exc
+    if not isinstance(data, dict):
+        raise ValueError("Body JSON harus berupa objek.")
+
+    sample_id = data.get("sample_id")
+    if sample_id is not None:
+        if not isinstance(sample_id, str):
+            raise ValueError("sample_id harus berupa teks.")
+        sample_id = sample_id.strip()
+        if not sample_id or len(sample_id) > MAX_SAMPLE_ID_LEN or any(ord(ch) < 32 for ch in sample_id):
+            raise ValueError(f"sample_id tidak valid (1-{MAX_SAMPLE_ID_LEN} karakter tanpa karakter kontrol).")
+
+    label = data.get("label")
+    if label is not None:
+        if not isinstance(label, str):
+            raise ValueError("label harus berupa teks.")
+        label = label.strip().upper()
+        if label not in LABELS:
+            raise ValueError("label harus salah satu dari: FRESH, AGING, STALE.")
+
+    return sample_id, label
 
 
 class Bridge:
     def __init__(self, api, sample_id=None, label=None, cycle_no=None):
         self.url = api.rstrip("/") + "/api/v1/measurements"
         self.sample_id, self.label, self.cycle_no = sample_id, label, cycle_no
+        self.meta_lock = threading.Lock()
         self.counter = 0
         self.sent = 0
         self.control = None
+
+    def set_sample_metadata(self, sample_id=None, label=None):
+        with self.meta_lock:
+            if sample_id is not None:
+                self.sample_id = sample_id
+            if label is not None:
+                self.label = label
+
+    def get_sample_metadata(self):
+        with self.meta_lock:
+            return self.sample_id, self.label, self.cycle_no
 
     def build(self, raw: dict):
         phase = str(raw.get("phase", "IDLE")).upper()
@@ -43,15 +86,16 @@ class Bridge:
         if all(not isinstance(raw.get(ch), (int, float)) for ch in CHANNELS):
             raise ValueError("semua sensor null (ADS1115 tidak terdeteksi, cek 5V di J1 lalu tekan RST), tidak dikirim")
         unit = str(raw.get("unit_id") or "U1")
+        sample_id, label, cycle_no = self.get_sample_metadata()
         self.counter += 1
         now = datetime.now(timezone.utc)
         payload = {
             "schema_version": "1.0",
             "timestamp_iso": now.isoformat().replace("+00:00", "Z"),
             "unit_id": unit,
-            "sample_id": self.sample_id or str(raw.get("sample_id") or "SAMPLE-01"),
-            "label": self.label if self.label is not None else raw.get("label"),
-            "cycle_no": int(self.cycle_no if self.cycle_no is not None else raw.get("cycle_no", 0)),
+            "sample_id": sample_id or str(raw.get("sample_id") or "SAMPLE-01"),
+            "label": label if label is not None else raw.get("label"),
+            "cycle_no": int(cycle_no if cycle_no is not None else raw.get("cycle_no", 0)),
             "phase": phase,
             "co2_ppm": None,
             "temp_c": None,
@@ -89,7 +133,8 @@ class Bridge:
             with urlopen(req, timeout=5) as resp:
                 self.sent += 1
                 vals = " ".join(f"{c}={payload[c]}" for c in CHANNELS)
-                print(f"[ok {resp.status}] {payload['phase']} {vals}")
+                lbl = f" ({payload['label']})" if payload.get("label") else ""
+                print(f"[ok {resp.status}] {payload['phase']} {payload['sample_id']}{lbl} {vals}")
         except HTTPError as exc:
             print(f"[ditolak {exc.code}] {exc.read().decode()[:200]}")
         except URLError as exc:
@@ -97,12 +142,15 @@ class Bridge:
 
 
 class SerialControl:
-    def __init__(self):
+    def __init__(self, bridge=None):
+        self.bridge = bridge
         self.serial = None
         self.phase = None
         self.lock = threading.Lock()
         self.ack_event = threading.Event()
         self.command_ack = None
+        self.pending_sample_id = None
+        self.pending_label = None
 
     def attach(self, serial_port):
         with self.lock:
@@ -114,6 +162,8 @@ class SerialControl:
             if self.serial is serial_port:
                 self.serial = None
                 self.phase = None
+                self.pending_sample_id = None
+                self.pending_label = None
 
     def record_phase(self, phase):
         if isinstance(phase, str) and phase in PHASES:
@@ -122,17 +172,24 @@ class SerialControl:
                     self.phase = phase
 
     def record_command_ack(self, acknowledgement):
+        commit_meta = None
         with self.lock:
             self.command_ack = acknowledgement
             if acknowledgement == "CONTROL_STARTED":
                 self.phase = "BASELINE"
+                if self.pending_sample_id is not None or self.pending_label is not None:
+                    commit_meta = (self.pending_sample_id, self.pending_label)
             elif acknowledgement == "CONTROL_ADC_UNAVAILABLE":
                 self.phase = "IDLE"
             else:
                 self.phase = None
+            self.pending_sample_id = None
+            self.pending_label = None
             self.ack_event.set()
+        if commit_meta is not None and self.bridge is not None:
+            self.bridge.set_sample_metadata(*commit_meta)
 
-    def start(self):
+    def start(self, sample_id=None, label=None):
         with self.lock:
             if self.phase is None:
                 return 503, {"detail": "Belum menerima status fase dari ESP32."}
@@ -142,22 +199,33 @@ class SerialControl:
                 return 503, {"detail": "ESP32 belum terhubung melalui serial bridge."}
             self.ack_event.clear()
             self.command_ack = None
+            self.pending_sample_id = sample_id
+            self.pending_label = label
             self.phase = "START_PENDING"
             try:
                 self.serial.write(b"START\n")
                 self.serial.flush()
             except Exception:
+                self.pending_sample_id = None
+                self.pending_label = None
                 self.phase = "IDLE"
                 return 503, {"detail": "Perintah gagal dikirim ke ESP32."}
         if not self.ack_event.wait(timeout=2):
             with self.lock:
+                self.pending_sample_id = None
+                self.pending_label = None
                 if self.phase == "START_PENDING":
                     self.phase = None
             return 504, {"detail": "ESP32 tidak mengonfirmasi perintah START."}
         with self.lock:
             acknowledgement = self.command_ack
         if acknowledgement == "CONTROL_STARTED":
-            return 202, {"status": "started", "message": "ESP32 memulai fase BASELINE."}
+            response = {"status": "started", "message": "ESP32 memulai fase BASELINE."}
+            if sample_id is not None:
+                response["sample_id"] = sample_id
+            if label is not None:
+                response["label"] = label
+            return 202, response
         if acknowledgement == "CONTROL_ADC_UNAVAILABLE":
             return 409, {"detail": "ESP32 belum mendeteksi kedua ADS1115; sampling tidak dimulai."}
         return 409, {"detail": "ESP32 sedang menjalankan siklus sampling."}
@@ -203,9 +271,13 @@ def run_control_server(control, host, port):
             if length > 1024:
                 self._json(413, {"detail": "Request terlalu besar."})
                 return
-            if length:
-                self.rfile.read(length)
-            code, payload = control.start()
+            raw_body = self.rfile.read(length) if length else b""
+            try:
+                sample_id, label = parse_start_payload(raw_body)
+            except ValueError as exc:
+                self._json(400, {"detail": str(exc)})
+                return
+            code, payload = control.start(sample_id=sample_id, label=label)
             self._json(code, payload)
 
         def log_message(self, fmt, *args):
@@ -222,7 +294,7 @@ def run_control_server(control, host, port):
 def run_serial(bridge, port, baud, control_port):
     import serial  # pip install pyserial
 
-    bridge.control = SerialControl()
+    bridge.control = SerialControl(bridge)
     run_control_server(bridge.control, "127.0.0.1", control_port)
     while True:
         try:

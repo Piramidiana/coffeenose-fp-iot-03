@@ -7,11 +7,21 @@ const controlBridgeUrl = (
   import.meta.env.VITE_CONTROL_BRIDGE_URL ?? "http://127.0.0.1:8765"
 ).replace(/\/$/, "");
 
-export async function startSampling(): Promise<void> {
+export type SampleLabel = "FRESH" | "AGING" | "STALE";
+
+export interface StartSamplingRequest {
+  sample_id?: string;
+  label?: SampleLabel;
+}
+
+export async function startSampling(options: StartSamplingRequest = {}): Promise<void> {
+  const body: StartSamplingRequest = {};
+  if (options.sample_id?.trim()) body.sample_id = options.sample_id.trim();
+  if (options.label) body.label = options.label;
   const response = await fetch(`${controlBridgeUrl}/api/v1/sampling/start`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: "{}",
+    body: JSON.stringify(body),
   });
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
