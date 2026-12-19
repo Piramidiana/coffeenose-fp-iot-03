@@ -2,7 +2,7 @@
   "model_name": "coffeenose-pca-svm",
   "model_version": "0.1.0",
   "data_origin": "DEVICE",
-  "trained_at_utc": "2026-12-17T06:20:29.493778+00:00",
+  "trained_at_utc": "2026-12-18T02:38:07.883683+00:00",
   "class_order": [
     "FRESH",
     "AGING",
